@@ -1,6 +1,7 @@
 {
   "id": "instance-sessions",
-  "name": "实例会话记录 · Session journal",
+  "name": "Session journal",
+  "nameI18n": {"zh-CN": "实例会话记录"},
   "version": "1.0.0",
   "sdk": {
     "min": 1,
@@ -17,12 +18,14 @@
     {
       "id": "journal",
       "point": "tool",
-      "title": "会话记录 / Sessions"
+      "title": "Sessions",
+      "titleI18n": {"zh-CN": "会话记录"}
     },
     {
       "id": "options",
       "point": "settings",
-      "title": "记录设置 / Journal settings"
+      "title": "Journal settings",
+      "titleI18n": {"zh-CN": "记录设置"}
     }
   ]
 }

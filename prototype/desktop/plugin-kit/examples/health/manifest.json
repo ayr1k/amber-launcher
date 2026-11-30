@@ -1,6 +1,7 @@
 {
   "id": "instance-health",
-  "name": "实例健康面板 · Instance health",
+  "name": "Instance health",
+  "nameI18n": {"zh-CN": "实例健康面板"},
   "version": "1.0.0",
   "sdk": {
     "min": 1,
@@ -16,12 +17,14 @@
     {
       "id": "dashboard",
       "point": "tool",
-      "title": "实例健康面板 / Instance health"
+      "title": "Instance health",
+      "titleI18n": {"zh-CN": "实例健康面板"}
     },
     {
       "id": "inspect",
       "point": "instance",
-      "title": "检查此实例 / Inspect instance"
+      "title": "Inspect instance",
+      "titleI18n": {"zh-CN": "检查此实例"}
     }
   ]
 }

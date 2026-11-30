@@ -22,8 +22,8 @@ import { defaultLayout } from '../desktop/layout-schema.mjs';
 import { StoragePanel } from './StoragePanel';
 import { useEffect, useState } from 'react';
 export const defaultPreferences = { prelaunchMemory164:false, startup160:startupDefaults160, network:{mode:"auto",fallback:true,adaptive:true}, appearance:appearanceDefaults, graphicsMode:'system', closeBehavior:'server', windowCorners:'system',titlebarColor:'theme',language: "system", copyLoginCode: true, defaultAccountId: null, panelOpacity: 100, background: 'forest', theme: 'system', uiStyle: 'square', accent: 'forest', density: 'comfortable', motion: true, fontSize: 14, threads: 8, memory: 4, layout: defaultLayout };
-export function Preferences({ value, onChange, onWelcome }) {useLocale();
-  const [group, setGroup] = useState('appearance'),[query, setQuery] = useState(''),[accounts, setAccounts] = useState([]);
+export function Preferences({ value, onChange, onWelcome, initialGroup='appearance' }) {useLocale();
+  const [group, setGroup] = useState(initialGroup),[query, setQuery] = useState(''),[accounts, setAccounts] = useState([]);
   useEffect(() => {let live = true;window.amberDesktop.accounts().then((d) => live && setAccounts(d.accounts)).catch((e) => live && setError(e.message));return () => {live = false;};}, []);
   const [error, setError] = useState(''),[busy, setBusy] = useState(false),[saved,setSaved]=useState(false);
   async function change(key, v) {setBusy(true);setSaved(false);try {onChange(await window.amberDesktop.saveSettings({ ...value, [key]: v }));setError('');setSaved(true);window.dispatchEvent(new Event('amber-settings-changed'));} catch (e) {setError(e.message);} finally {setBusy(false);}}

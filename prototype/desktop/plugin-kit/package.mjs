@@ -13,6 +13,7 @@ const domain = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2
 export function check(ok,message){if(!ok)throw Error(message);}
 function plain(x){return x && typeof x==='object' && !Array.isArray(x);}
 function label(x){return typeof x==='string' && x.trim() && x.length<=80 && !/[\p{C}]/u.test(x);}
+function translations(x){return x===undefined||(plain(x)&&Object.entries(x).every(([locale,value])=>['zh-CN','en-US'].includes(locale)&&label(value)));}
 function list(x,max){return Array.isArray(x)&&x.length<=max&&new Set(x).size===x.length;}
 export function validPath(name){
  return typeof name==='string' && name.length<=140 && extensions.test(name) && name.split('/').every(s=>/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(s)&&!/[.]$/.test(s)&&!/^(con|aux|prn|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s));
@@ -20,11 +21,11 @@ export function validPath(name){
 export function validate(pkg){
  check(plain(pkg)&&pkg.format===1&&plain(pkg.manifest)&&plain(pkg.files),'Invalid .amberplugin envelope');
  const m=pkg.manifest;
- check(id.test(m.id)&&typeof m.id==='string'&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(m.id)&&label(m.name)&&/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(m.version),'Invalid identity or version');
+ check(id.test(m.id)&&typeof m.id==='string'&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(m.id)&&label(m.name)&&translations(m.nameI18n)&&/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(m.version),'Invalid identity or version');
  check(Number.isInteger(m.sdk?.min)&&Number.isInteger(m.sdk.max)&&m.sdk.min>=1&&m.sdk.min<=sdk&&sdk<=m.sdk.max,'Incompatible SDK range');
  check(list(m.permissions,16)&&m.permissions.every(x=>permissions.includes(x)),'Unknown permission');
  check(list(m.domains,8)&&m.domains.every(x=>typeof x==='string'&&domain.test(x)&&!x.endsWith('.local')&&!x.endsWith('.localhost')),'Invalid HTTPS domain');
- check(list(m.extensions,32)&&m.extensions.every(x=>plain(x)&&points.includes(x.point)&&typeof x.id==='string'&&id.test(x.id)&&label(x.title))&&new Set(m.extensions.map(x=>x.id)).size===m.extensions.length,'Invalid extension declaration');
+ check(list(m.extensions,32)&&m.extensions.every(x=>plain(x)&&points.includes(x.point)&&typeof x.id==='string'&&id.test(x.id)&&label(x.title)&&translations(x.titleI18n))&&new Set(m.extensions.map(x=>x.id)).size===m.extensions.length,'Invalid extension declaration');
  const files=Object.entries(pkg.files);
  check(files.length>0&&files.length<=64&&new Set(files.map(([n])=>n.toLowerCase())).size===files.length,'Invalid file count or duplicate name');
  let size=0;

@@ -2,6 +2,7 @@
 // Exercises shipped runtime and ordinary IPC. Only native picker/confirmation
 // responses are automated. All state lives in a new disposable QA profile.
 import {_electron} from 'playwright-core';
+import {checkPluginMenu} from './qa-plugin-menu1711.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readFile,writeFile,cp,access,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -60,6 +61,7 @@ async function run(name){
  try{
   await start('defaultOff');
   assert.equal((await api('state')).active,false);
+  assert.equal(await main.locator('.primary-nav:visible').getByRole('button',{name:/^(插件|Plugins)$/}).count(),0);
   await assert.rejects(access(join(profile,'community-plugins')));
   await application.evaluate(({clipboard})=>{clipboard.writeText=s=>{globalThis.qaPrompt=s;};});
   assert.match(await api('docs'),/Community SDK 1/);
@@ -73,18 +75,22 @@ async function run(name){
   await main.getByRole('button',{name:/关闭说明|Close guide/i}).click();
   await main.getByRole('checkbox',{name:/允许社区插件|Allow community plugins/i}).click();
   await main.getByRole('button',{name:/导入本地插件|Import local package/i}).waitFor();
+  await main.locator('.primary-nav:visible').getByRole('button',{name:/^(插件|Plugins)$/}).click();
+  await main.getByText(/还没有安装插件|No plugins installed/).waitFor();
   report.checks.push('developer settings navigation, offline guide, global toggle');
   report.checks.push('default off, no plugin directory');
   await install(join(kit,'examples/health'),'instance-health',['instances.read','tasks.read']);
-  await api('open','instance-health',{extension:'dashboard'});const health=await guest('实例健康 / Instance health');
-  await health.getByText('Acceptance world').waitFor();await api('open','instance-health',{extension:'inspect',instanceId});assert.equal(await health.locator('table').count(),1);await health.getByRole('button',{name:'Refresh / 刷新'}).click();
+  await api('open','instance-health',{extension:'dashboard'});const health=await guest(/^(实例健康面板|Instance health)$/);
+  await health.getByText('Acceptance world').waitFor();await api('open','instance-health',{extension:'inspect',instanceId});assert.equal(await health.locator('table').count(),1);await health.getByRole('button',{name:/^(刷新|Refresh)$/}).click();
   assert.deepEqual(await health.evaluate(()=>[typeof window.amberDesktop,typeof require,typeof process]),['undefined','undefined','undefined']);
   assert.deepEqual(await application.evaluate(({BrowserWindow})=>{
    const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith('amber-plugin:')),p=w.webContents.getLastWebPreferences();
    return [p.sandbox,p.contextIsolation,p.nodeIntegration,w.webContents.session===BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith('amber://app/')).webContents.session];
   }),[true,true,false,false]);report.checks.push('health command, custom table and input, isolated Chromium session');
   await install(join(kit,'examples/sessions'),'instance-sessions',['storage','files.write','game.events']);
-  await api('open','instance-sessions',{extension:'options'});const journal=await guest('记录设置 / Journal settings');
+  await checkPluginMenu({application,main,name,output});
+  report.checks.push('Chinese narrow window and English: local and online plugin navigation, themed controls, aligned clickable grants');
+  await api('open','instance-sessions',{extension:'options'});const journal=await guest('Journal settings');
   await journal.getByRole('button',{name:/Pause recording/}).click();await journal.getByRole('button',{name:/Resume recording/}).waitFor();
   await journal.getByRole('button',{name:/Resume recording/}).click();await journal.getByRole('button',{name:/Pause recording/}).waitFor();
   await api('open','instance-sessions',{extension:'journal'});
@@ -105,8 +111,8 @@ async function run(name){
   await api('restrict','reading-time',[]);await reader.getByRole('button',{name:'Choose text'}).click();await reader.getByText(/PERMISSION_DENIED/).waitFor();
   report.checks.push('independent plugin installed, interacted, file refusal and live revocation');
   await close();await start('threeEnabled');assert.equal((await api('state')).items.filter(r=>r.running).length,3);
-  await api('open','instance-sessions',{extension:'journal'});await (await guest('实例会话 / Sessions')).getByText(/game.stop/).waitFor();
-  await close();await start('safeStartup',['--no-plugins']);assert.equal((await api('state')).safe,true);assert.equal(application.windows().filter(w=>w.url().startsWith('amber-plugin:')).length,0);
+  await api('open','instance-sessions',{extension:'journal'});await (await guest('Sessions')).getByText(/game.stop/).waitFor();
+  await close();await start('safeStartup',['--no-plugins']);assert.equal((await api('state')).safe,true);assert.equal(await main.locator('.primary-nav:visible').getByRole('button',{name:'Plugins',exact:true}).count(),0);assert.equal(application.windows().filter(w=>w.url().startsWith('amber-plugin:')).length,0);
   await close();await start('restored');await dialogs();await api('uninstall','reading-time');await dialogs({path:source});await api('folder');await api('enable','reading-time',[]);
   const original=await readFile(join(source,'main.js'),'utf8');
   await writeFile(join(source,'main.js'),original.replaceAll('Reading time','Updated reader'));await api('reload','reading-time');await api('enable','reading-time',[]);

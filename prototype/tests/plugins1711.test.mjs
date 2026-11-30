@@ -14,7 +14,7 @@ const sample=()=>fromFolder(fileURLToPath(new URL('examples/health/',kit)).repla
 const bootstrap=await readFile(new URL('../src/plugins/guest.js',import.meta.url),'utf8');
 test('package compatibility, bounded assets and relative names',async()=>{
  const good=await sample();assert.equal(validate(good),good);
- for(const mutate of [p=>p.files['../outside.js']='',p=>p.manifest.sdk.min=2,p=>p.manifest.permissions.push('shell'),p=>p.manifest.entry='https://example.org/x.js',p=>p.files['main.js']='%']){
+ for(const mutate of [p=>p.files['../outside.js']='',p=>p.manifest.sdk.min=2,p=>p.manifest.nameI18n={'zh-CN':42},p=>p.manifest.extensions[0].titleI18n={'en-US':'x'.repeat(81)},p=>p.manifest.permissions.push('shell'),p=>p.manifest.entry='https://example.org/x.js',p=>p.files['main.js']='%']){
   const p=structuredClone(good);mutate(p);assert.throws(()=>validate(p));
  }
 });

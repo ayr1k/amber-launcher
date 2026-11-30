@@ -24,9 +24,9 @@ Settings → Developer mode → Allow community plugins → Import local package
 
 ## Contract · 扩展约定
 
-Manifest fields are id, name, version, entry, sdk {min,max}, permissions, domains and extensions [{id,point,title}]. Each declared command must register its own handler. tool appears on Tools, instance on the managed instance menu, settings and command on the developer page. Handlers may render any supported DOM tree, collect search input and implement multi-step state machines. Text is literal. Buttons emit action on click; inputs emit on change (including blur or Enter). The SDK runs outside the browser JavaScript world. Standard DOM globals are unavailable.
+Manifest fields are id, name, version, entry, sdk {min,max}, permissions, domains and extensions [{id,point,title}]. Each declared command must register its own handler. With Developer mode enabled, the Plugins item in the main menu lists every installed plugin. Enabled plugins expose tool, command, settings and instance actions there. Choose a default-library instance for instance actions. The managed instance menu also provides context shortcuts, and settings panels remain accessible from Developer mode. Handlers may render any supported DOM tree, collect search input and implement multi-step state machines. Text is literal. Buttons emit action on click; inputs emit on change (including blur or Enter). The SDK runs outside the browser JavaScript world. Standard DOM globals are unavailable.
 
-清单声明入口、SDK 范围、权限、域名及扩展点。通过 amber.commands.register 实现自己的命令逻辑。tool 在工具页、instance 在受管实例操作区、settings 与 command 在开发者页。布局支持嵌套元素、表格、输入框、进度图及本地图像，类型见 sdk.d.ts。按钮点击和文本提交产生 action 事件。样式接受 display、gridTemplateColumns、gap、padding、margin、alignItems、justifyContent、flexDirection、flexWrap、alignSelf、backgroundColor、color、fontSize、fontWeight、textAlign、border、borderRadius、width、maxWidth、height、overflow。SDK 通过 render 构造界面，业务逻辑在隔离引擎执行。
+清单声明入口、SDK 范围、权限、域名及扩展点。通过 amber.commands.register 实现自己的命令逻辑。开启开发者模式后，主菜单「插件」列出全部已安装插件。已启用插件的 tool、command、settings 和 instance 操作均可从这里打开。实例操作需先选择默认受管库中的实例，实例菜单也保留快捷操作。插件设置面板也可从开发者模式进入。布局支持嵌套元素、表格、输入框、进度图及本地图像，类型见 sdk.d.ts。按钮点击和文本提交产生 action 事件。样式接受 display、gridTemplateColumns、gap、padding、margin、alignItems、justifyContent、flexDirection、flexWrap、alignSelf、backgroundColor、color、fontSize、fontWeight、textAlign、border、borderRadius、width、maxWidth、height、overflow。SDK 通过 render 构造界面，业务逻辑在隔离引擎执行。
 
 The host evaluates the entry once per activation, then sends activate. Register synchronously at top level. on returns an unsubscribe function. game.start and game.stop carry only the default library instance ID, session ID and ISO time. Disabled plugins miss events and receive no replay. On live revocation, permissions delivers the updated grant list, and pending calls reject. Keep important state in private storage. Lifecycle termination is immediate and does not wait for a shutdown callback.
 
@@ -48,6 +48,10 @@ The host evaluates the entry once per activation, then sends activate. Register 
 Use amber.has("https:example.org") or the permission name to detect granted capabilities. Catch rejected promises and show the actual refusal, revocation, timeout or size limit to the user. Never fall back to another permission. File and network responses are capped at 32 KiB. Calls are limited to four in flight and 32 per second. Network requests have a 30 s total budget and 12/minute allowance. Only public IPv4 TLS endpoints with default port and direct successful responses are supported. No cookies, token, redirects or custom headers. Errors use ordinary Error.message.
 
 用 amber.has 检测授权，捕获 Promise 拒绝，向用户显示原因。禁止在拒绝后改走其他权限。文件及网络响应限制 32 KiB，每插件并发 4 个请求、每秒 32 次，网络每分钟 12 次，总等待 30 秒。HTTPS 仅支持公开 IPv4 地址、标准端口、GET 和直接成功响应。域名逐个确认，不转发令牌或 cookie。
+
+Optional `nameI18n` on the manifest and `titleI18n` on individual extensions map language tags (`zh-CN`, `en-US`) to labels. The original name/title is the fallback. Each command receives the launcher's current `locale` so your own UI can use the same language.
+
+清单可用 `nameI18n`、各扩展可用 `titleI18n` 提供分语言名称，例如 `{"zh-CN":"会话记录","en-US":"Sessions"}`。缺少对应语言时显示原名称。命令回调的 `locale` 为执行时的启动器语言，可用于切换插件界面。
 
 ## Compatibility and budgets · 兼容与预算
 

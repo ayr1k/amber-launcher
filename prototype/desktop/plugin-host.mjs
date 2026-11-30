@@ -5,6 +5,8 @@ import {readFile,writeFile,unlink,realpath} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {PluginStore,atomic,optional} from './plugin-store.mjs';
 import {bounded,fromFile,fromFolder,check,sdk} from './plugin-kit/package.mjs';
+import {getLocale,t} from './localization.mjs';
+import {pluginLabel,pluginManagementError} from './plugin-messages.mjs';
 import {httpsText} from './plugin-network.mjs';
 
 const origin='amber-plugin://shell';
@@ -37,13 +39,13 @@ export class PluginHost{
    for(const [id,row] of Object.entries(this.store.registry))if(row.enabled)await this.start(id).catch(e=>this.log(id,e.message));
   }
  }
- log(id,msg){
-  const entries=this.logs.get(id)||[];entries.push(new Date().toISOString()+' '+String(msg).slice(0,500));
+ log(id,msg,format='diagnostic'){
+  const entries=this.logs.get(id)||[];entries.push({at:new Date().toISOString(),msg:String(msg).slice(0,500),format});
   this.logs.set(id,entries.slice(-50));
  }
  state(){
   return {active:this.active,safe:this.safe,sdk,items:this.active?Object.entries(this.store.registry).map(([id,row])=>({
-   id,...row,running:this.runs.has(id),logs:this.logs.get(id)||[]
+   id,...row,running:this.runs.has(id),logs:(this.logs.get(id)||[]).map(({at,msg,format})=>at+' '+(format==='message'?t(msg):format==='diagnostic'?pluginManagementError(msg):msg))
   })):[]};
  }
  stop(id){
@@ -68,7 +70,7 @@ export class PluginHost{
    catch{return new Response(null,{status:404});}
   });
   ses.webRequest.onBeforeRequest((details,cb)=>cb({cancel:!details.url.startsWith(origin+'/')&&!details.url.startsWith('data:image/')}));
-  const win=new BrowserWindow({show:false,title:pkg.manifest.name+' · Community plugin',width:760,height:560,autoHideMenuBar:true,
+  const win=new BrowserWindow({show:false,title:t('{0} · 社区插件',{0:pluginLabel(pkg.manifest,'name')}),width:760,height:560,autoHideMenuBar:true,
    webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInWorker:false,webSecurity:true,
     webviewTag:false,devTools:false,backgroundThrottling:false,preload:join(this.base,'plugin-preload.cjs')}});
   win.removeMenu();const wc=win.webContents;
@@ -85,7 +87,7 @@ export class PluginHost{
   },2000);
   let timer;
   const ready=new Promise((ok,fail)=>{r.ready=ok;r.reject=fail;timer=setTimeout(()=>fail(Error('Plugin initialization timed out')),8000);});
-  try{await Promise.all([ready,win.loadURL(origin+'/')]);this.log(id,'Activated');}
+  try{await Promise.all([ready,win.loadURL(origin+'/')]);this.log(id,'插件已启用','message');}
   catch(e){this.fail(r,e.message);throw e;}finally{clearTimeout(timer);r.reject=null;}
  }
  async start(id){
@@ -97,8 +99,8 @@ export class PluginHost{
   for(const r of this.runs.values())if(r.grants.includes('game.events')){try{r.win.webContents.send('plugin:event',{type:name,value});}catch(e){this.fail(r,e.message);}}
  }
  async confirm(message,detail){
-  const result=await dialog.showMessageBox(this.owner(),{type:'question',title:'Community plugin / 社区插件',message,detail,
-   buttons:['取消 / Cancel','允许 / Allow'],defaultId:0,cancelId:0});check(result.response===1,'DENIED');
+  const result=await dialog.showMessageBox(this.owner(),{type:'question',title:t('社区插件'),message,detail,
+   buttons:[t('取消'),t('允许')],defaultId:0,cancelId:0});check(result.response===1,'DENIED');
  }
  async manage(action,id,value){
   if(action==='state')return this.state();
@@ -109,7 +111,7 @@ export class PluginHost{
    clipboard.writeText('使用以下 SDK 开发独立社区插件，交付源码及可安装包。 Build an independent plugin and deliver source and an installable package.\n'+guide+'\n'+types);
    return this.state();
   }
-  check(!this.busy,'Management action pending');this.busy=true;
+  check(!this.busy,t('请等待当前插件操作完成。'));this.busy=true;
   try{
    if(action==='mode'){
     check(!this.safe&&typeof value==='boolean','Safe startup');
@@ -126,19 +128,19 @@ export class PluginHost{
     let path;
     if(reload){check(folder,'Select a development folder');path=row.current.source;}
     else{
-     const result=await dialog.showOpenDialog(this.owner(),{properties:[folder?'openDirectory':'openFile'],...(!folder&&{filters:[{name:'Community plugin',extensions:['amberplugin']}]})});
+     const result=await dialog.showOpenDialog(this.owner(),{properties:[folder?'openDirectory':'openFile'],...(!folder&&{filters:[{name:t('社区插件'),extensions:['amberplugin']}]})});
      if(result.canceled)return this.state();path=result.filePaths[0];
     }
     const pkg=folder?await fromFolder(path):await fromFile(path);
     const expected=reload||action==='replace'?id:null;
     if(expected)check(row&&pkg.manifest.id===id,'Expected same plugin ID');
     const key=await this.store.install(pkg,path,folder,expected);
-    this.stop(key);await this.store.collect();this.log(key,'Validated and installed; enable to grant permissions');
+    this.stop(key);await this.store.collect();this.log(key,'插件已校验并安装，启用时可选择权限。','message');
    }else{
     check(row,'Plugin missing');
     if(action==='enable'){
      check(!this.runs.has(id),'Already enabled');const available=grantsOf(row.current.manifest);check(Array.isArray(value)&&value.every(p=>available.includes(p)),'Invalid grants');const grants=[...new Set(value)];
-     await this.confirm('启用插件 / Enable '+row.current.manifest.name,'ID: '+id+'\n来源 / Source: '+row.current.source+'\n默认受管库 / Default managed library\n'+grants.join('\n'));
+     await this.confirm(t('启用插件「{0}」',{0:pluginLabel(row.current.manifest,'name')}),[id,t('来源：{0}',{0:row.current.source}),t('默认受管实例库'),...grants].join('\n'));
      await this.store.update(rows=>{rows[id].grants=grants;rows[id].enabled=true;});
      try{await this.start(id);}catch(e){await this.store.update(rows=>{const row=rows[id];row.enabled=false;row.grants=[];if(row.previous)[row.current,row.previous]=[row.previous,row.current];});throw e;}
      }else if(action==='restrict'){
@@ -153,7 +155,7 @@ export class PluginHost{
      check(row.previous,'No previous revision');await this.store.load(row.previous);
      await this.store.update(rows=>{rows[id]={current:row.previous,previous:row.current,grants:[],enabled:false};});this.stop(id);
     }else if(action==='uninstall'){
-     await this.confirm('卸载 / Uninstall '+row.current.manifest.name,'Remove package revisions and its private data / 删除安装包、副本与插件私有数据');
+     await this.confirm(t('卸载插件「{0}」',{0:pluginLabel(row.current.manifest,'name')}),t('删除此插件的安装包、历史版本和私有数据。'));
      this.stop(id);await this.store.update(rows=>{delete rows[id];});await this.store.collect();
      await unlink(join(this.root,id+'.data.json')).catch(e=>{if(e.code!=='ENOENT')throw e;});this.logs.delete(id);
     }else if(action==='open'){
@@ -161,11 +163,12 @@ export class PluginHost{
      check(r&&ext,'Inactive extension');
      const instanceId=ext.point==='instance'?value.instanceId:null;
      if(instanceId!==null)check(r.grants.includes('instances.read')&&(await this.services.instances()).some(x=>x.id===instanceId),'INSTANCE_SCOPE');
-     r.win.show();r.win.focus();r.win.webContents.send('plugin:event',{type:'command',value:{id:ext.id,instanceId}});
+     r.win.setTitle(t('{0} · 社区插件',{0:pluginLabel(r.pkg.manifest,'name')}));
+     r.win.show();r.win.focus();r.win.webContents.send('plugin:event',{type:'command',value:{id:ext.id,instanceId,locale:getLocale()}});
     }else throw Error('Unknown management operation');
    }
    return this.state();
-  }finally{this.busy=false;}
+  }catch(e){throw Error(pluginManagementError(e.message));}finally{this.busy=false;}
  }
  async checkPickedDirectory(path){
   const canonical=await realpath(dirname(path));
@@ -186,7 +189,7 @@ export class PluginHost{
    if(!['https','log'].includes(method))check(r.grants.includes(permission),'PERMISSION_DENIED');
    let result=null;const file=join(this.root,r.id+'.data.json');
    switch(method){
-    case 'log':this.log(r.id,text(value,1000));break;
+    case 'log':this.log(r.id,text(value,1000),'author');break;
     case 'libraries.read':result=await this.services.libraries();break;
     case 'instances.read':result=await this.services.instances();break;
     case 'tasks.read':result=await this.services.tasks();break;
@@ -196,7 +199,7 @@ export class PluginHost{
      r.network=r.network.filter(t=>now-t<60000);check(r.network.length<12,'TRAFFIC_LIMIT');r.network.push(now);
      result=await httpsText(value,r.grants.filter(x=>x.startsWith('https:')).map(x=>x.slice(6)),signal);break;
     }
-    case 'notify':new Notification({title:r.pkg.manifest.name,body:text(value,400)}).show();break;
+    case 'notify':new Notification({title:pluginLabel(r.pkg.manifest,'name'),body:text(value,400)}).show();break;
     case 'instances.launch':
     case 'files.read':
     case 'files.write':{
@@ -204,14 +207,14 @@ export class PluginHost{
      try{
       if(method==='instances.launch'){
        const item=(await this.services.instances()).find(x=>x.id===value);check(item,'INSTANCE_SCOPE');valid();
-       await this.confirm('启动游戏 / Launch '+item.name,r.pkg.manifest.name+' → '+item.id+' · Default library · 使用启动器账号与内存设置 / Uses launcher account and memory settings');
+       await this.confirm(t('启动游戏「{0}」',{0:item.name}),t('{0} 请求启动默认受管库中的 {1}，将使用启动器的账号与内存设置。',{0:pluginLabel(r.pkg.manifest,'name'),1:item.id}));
        valid();await this.services.launch(item.id,valid,signal);
       }else if(method==='files.read'){
-       const pick=await dialog.showOpenDialog(this.owner(),{title:r.pkg.manifest.name+' · Read text',properties:['openFile'],filters:[{name:'Text',extensions:['txt','json','csv']}]});
+       const pick=await dialog.showOpenDialog(this.owner(),{title:t('{0} · 读取文本',{0:pluginLabel(r.pkg.manifest,'name')}),properties:['openFile'],filters:[{name:t('文本文件'),extensions:['txt','json','csv']}]});
        valid();check(!pick.canceled,'DENIED');check(['.txt','.json','.csv'].includes(extname(pick.filePaths[0]).toLowerCase()),'Choose a text file');await this.checkPickedDirectory(pick.filePaths[0]);valid();result=(await bounded(pick.filePaths[0],32768)).toString('utf8');
       }else{
        const content=text(value,32768);
-       const pick=await dialog.showSaveDialog(this.owner(),{title:r.pkg.manifest.name+' · 导出新文件 / Export new file',defaultPath:'export.txt',filters:[{name:'Text',extensions:['txt','csv']}]});
+       const pick=await dialog.showSaveDialog(this.owner(),{title:t('{0} · 导出新文件',{0:pluginLabel(r.pkg.manifest,'name')}),defaultPath:'export.txt',filters:[{name:t('文本文件'),extensions:['txt','csv']}]});
        valid();check(!pick.canceled,'DENIED');check(['.txt','.csv'].includes(extname(pick.filePath).toLowerCase()),'Choose .txt or .csv');
        await this.checkPickedDirectory(pick.filePath);
        valid();await writeFile(pick.filePath,content,{flag:'wx'});break;
