@@ -6,7 +6,8 @@ const localThemePreview={name:'local-theme-preview',configureServer(server){serv
 
 export default defineConfig({
   build: {
-    outDir: "dist/client",
+    outDir: "dist/client",target:'esnext',
+    rollupOptions:{input:{main:'index.html',plugin:'src/plugins/runtime.js'},output:{entryFileNames:chunk=>chunk.name==='plugin'?'plugin.js':'assets/[name]-[hash].js'}},
   },
   optimizeDeps: {
     include: ["react", "react-dom/client"],

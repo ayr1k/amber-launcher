@@ -1,0 +1,27 @@
+{
+  "id": "instance-health",
+  "name": "实例健康面板 · Instance health",
+  "version": "1.0.0",
+  "sdk": {
+    "min": 1,
+    "max": 1
+  },
+  "entry": "main.js",
+  "permissions": [
+    "instances.read",
+    "tasks.read"
+  ],
+  "domains": [],
+  "extensions": [
+    {
+      "id": "dashboard",
+      "point": "tool",
+      "title": "实例健康面板 / Instance health"
+    },
+    {
+      "id": "inspect",
+      "point": "instance",
+      "title": "检查此实例 / Inspect instance"
+    }
+  ]
+}

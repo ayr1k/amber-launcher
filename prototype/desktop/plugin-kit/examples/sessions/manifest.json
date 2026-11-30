@@ -1,0 +1,28 @@
+{
+  "id": "instance-sessions",
+  "name": "实例会话记录 · Session journal",
+  "version": "1.0.0",
+  "sdk": {
+    "min": 1,
+    "max": 1
+  },
+  "entry": "main.js",
+  "permissions": [
+    "game.events",
+    "storage",
+    "files.write"
+  ],
+  "domains": [],
+  "extensions": [
+    {
+      "id": "journal",
+      "point": "tool",
+      "title": "会话记录 / Sessions"
+    },
+    {
+      "id": "options",
+      "point": "settings",
+      "title": "记录设置 / Journal settings"
+    }
+  ]
+}
