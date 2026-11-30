@@ -3,7 +3,7 @@
 // responses are automated. All state lives in a new disposable QA profile.
 import {_electron} from 'playwright-core';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,readFile,writeFile,cp,access} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,writeFile,cp,access,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -17,6 +17,14 @@ async function run(name){
  const profile=await mkdtemp(join(output,name+'-'));
  const executablePath=dev?join(root,'node_modules/electron/dist/electron.exe'):join(root,'releases',version,name,'win-unpacked',name+'.exe');
  const kit=dev?join(root,'desktop/plugin-kit'):join(dirname(executablePath),'resources/app/desktop/plugin-kit');
+ if(!dev){
+  const source=join(root,'desktop/plugin-kit');
+  for(const file of await readdir(source,{recursive:true,withFileTypes:true})){
+   if(!file.isFile())continue;
+   const suffix=join(file.parentPath,file.name).slice(source.length+1);
+   assert.deepEqual(await readFile(join(kit,suffix)),await readFile(join(source,suffix)),suffix);
+  }
+ }
  await mkdir(join(profile,'library'));await writeFile(join(profile,'storage.json'),JSON.stringify({schema:1,path:join(profile,'library'),onboarded:false}));
  const instanceId='725008e3-1d6f-42ab-85df-f54401aad379';
  const instanceDir=join(profile,'library/instances',instanceId);await mkdir(instanceDir,{recursive:true});
