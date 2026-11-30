@@ -40,11 +40,17 @@ function PluginRow({row,act,busy}){
 }
 export function DeveloperMode(){
  const {state,busy,error,act}=usePlugins();
+ const [guide,setGuide]=useState(''),[guideError,setGuideError]=useState('');
+ async function openGuide(){
+  try{setGuideError('');setGuide(await window.amberDesktop.plugins('docs'));}
+  catch(e){setGuideError(e.message);}
+ }
  return <section className="settings-group"><h2>{th('开发者模式','Developer mode')}</h2>
  <p>{th('从本机安装社区插件，按插件选择授权。使用 --no-plugins 启动可跳过所有插件。','Install community plugins from disk and choose their permissions. Start with --no-plugins to skip every plugin.')}</p>
  <label><input type="checkbox" disabled={!state||busy||state.safe} checked={!!state?.active} onChange={e=>act('mode',null,e.target.checked)}/>{th('允许社区插件','Allow community plugins')}</label>
  {state?.safe&&<p>{th('当前为安全启动','Safe startup is active')}</p>}
- <div className="inline-actions"><Button disabled={busy} onClick={()=>act('docs')}>{th('打开插件说明','Open plugin documentation')}</Button><Button disabled={busy} onClick={()=>act('prompt')}>{th('复制 AI 开发提示词','Copy AI development prompt')}</Button>
+ <div className="inline-actions"><Button disabled={busy} onClick={openGuide}>{th('打开插件说明','Open plugin documentation')}</Button><Button disabled={busy} onClick={()=>act('prompt')}>{th('复制 AI 开发提示词','Copy AI development prompt')}</Button>
  {state?.active&&<><Button disabled={busy} onClick={()=>act('import')}>{th('导入本地插件','Import local package')}</Button><Button disabled={busy} onClick={()=>act('folder')}>{th('载入开发文件夹','Load source folder')}</Button></>}</div>
- {error&&<p role="alert" className="error">{error}</p>}{state?.items.map(r=><PluginRow key={r.id+r.current.digest+JSON.stringify(r.grants)} row={r} act={act} busy={busy}/>)}</section>;
+ {guide&&<article className="native-section"><h3>{th('插件作者说明','Plugin author guide')}</h3><div className="inline-actions"><Button onClick={()=>act('kit')}>{th('打开 SDK 文件夹','Open SDK folder')}</Button><Button onClick={()=>setGuide('')}>{th('关闭说明','Close guide')}</Button></div><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{guide}</pre></article>}
+ {(error||guideError)&&<p role="alert" className="error">{error||guideError}</p>}{state?.items.map(r=><PluginRow key={r.id+r.current.digest+JSON.stringify(r.grants)} row={r} act={act} busy={busy}/>)}</section>;
 }

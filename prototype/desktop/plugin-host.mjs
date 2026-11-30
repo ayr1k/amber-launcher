@@ -90,6 +90,7 @@ export class PluginHost{
  }
  async start(id){
   const row=this.store.registry[id];const pkg=await this.store.load(row.current);
+  check(pkg.manifest.id===id&&row.grants.every(p=>grantsOf(pkg.manifest).includes(p)),'Installed identity or grants changed');
   await this.spawn(id,pkg,row.grants);
  }
  event(name,value){
@@ -101,7 +102,8 @@ export class PluginHost{
  }
  async manage(action,id,value){
   if(action==='state')return this.state();
-  if(action==='docs'){const error=await shell.openPath(this.kit);check(!error,error);return this.state();}
+  if(action==='docs')return readFile(join(this.kit,'AUTHOR.md'),'utf8');
+  if(action==='kit'){const error=await shell.openPath(this.kit);check(!error,error);return this.state();}
   if(action==='prompt'){
    const [guide,types]=await Promise.all(['AUTHOR.md','sdk.d.ts'].map(f=>readFile(join(this.kit,f),'utf8')));
    clipboard.writeText('使用以下 SDK 开发独立社区插件，交付源码及可安装包。 Build an independent plugin and deliver source and an installable package.\n'+guide+'\n'+types);

@@ -16,6 +16,10 @@ export class PluginStore{
  async open(){
   await mkdir(this.root,{recursive:true});
   const rows=await optional(join(this.root,'installed.json'),{});
+  check(rows&&typeof rows==='object'&&!Array.isArray(rows)&&Object.keys(rows).length<=32,'Invalid plugin registry');
+  for(const [id,row] of Object.entries(rows)){
+   check(/^[a-z][a-z0-9-]{0,47}$/.test(id)&&row?.current?.manifest?.id===id&&typeof row.enabled==='boolean'&&Array.isArray(row.grants),'Invalid installed identity');
+  }
   this.registry=Object.assign(Object.create(null),rows);
  }
  update(fn){

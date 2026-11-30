@@ -25,7 +25,7 @@ async function run(name){
    assert.deepEqual(await readFile(join(kit,suffix)),await readFile(join(source,suffix)),suffix);
   }
  }
- await mkdir(join(profile,'library'));await writeFile(join(profile,'storage.json'),JSON.stringify({schema:1,path:join(profile,'library'),onboarded:false}));
+ await mkdir(join(profile,'library'));await writeFile(join(profile,'storage.json'),JSON.stringify({schema:1,path:join(profile,'library'),onboarded:true}));
  const instanceId='725008e3-1d6f-42ab-85df-f54401aad379';
  const instanceDir=join(profile,'library/instances',instanceId);await mkdir(instanceDir,{recursive:true});
  const fixture=JSON.stringify({schema:1,id:instanceId,name:'Acceptance world',game:'1.21.1',status:'installed',icon:'grass',createdAt:new Date().toISOString()});
@@ -62,10 +62,19 @@ async function run(name){
   assert.equal((await api('state')).active,false);
   await assert.rejects(access(join(profile,'community-plugins')));
   await application.evaluate(({clipboard})=>{clipboard.writeText=s=>{globalThis.qaPrompt=s;};});
+  assert.match(await api('docs'),/Community SDK 1/);
   await api('prompt');
   const prompt=await application.evaluate(()=>globalThis.qaPrompt);
   assert.ok(prompt.includes('node package.mjs pack')&&prompt.includes('launch(instanceId:string)')&&prompt.includes('交付完整源码'));
-  await api('mode',null,true);report.checks.push('default off, no plugin directory');
+  await main.getByRole('button',{name:/^(设置|Settings)$/i}).first().click();
+  await main.getByRole('button',{name:/^(开发者模式|Developer mode)$/i}).click();
+  await main.getByRole('button',{name:/打开插件说明|Open plugin documentation/i}).click();
+  await main.getByRole('heading',{name:/插件作者说明|Plugin author guide/i}).waitFor();
+  await main.getByRole('button',{name:/关闭说明|Close guide/i}).click();
+  await main.getByRole('checkbox',{name:/允许社区插件|Allow community plugins/i}).click();
+  await main.getByRole('button',{name:/导入本地插件|Import local package/i}).waitFor();
+  report.checks.push('developer settings navigation, offline guide, global toggle');
+  report.checks.push('default off, no plugin directory');
   await install(join(kit,'examples/health'),'instance-health',['instances.read','tasks.read']);
   await api('open','instance-health',{extension:'dashboard'});const health=await guest('实例健康 / Instance health');
   await health.getByText('Acceptance world').waitFor();await api('open','instance-health',{extension:'inspect',instanceId});assert.equal(await health.locator('table').count(),1);await health.getByRole('button',{name:'Refresh / 刷新'}).click();
