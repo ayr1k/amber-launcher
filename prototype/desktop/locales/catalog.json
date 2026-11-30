@@ -13792,5 +13792,13 @@
   "m08b98d1c3137": {
     "zh": "完整请求",
     "en": "Full request"
+  },
+  "mcf048cf5e66b": {
+    "zh": "开发者模式",
+    "en": "Developer mode"
+  },
+  "m9b2f4695e7cc": {
+    "zh": "允许社区插件",
+    "en": "Allow community plugins"
   }
 }
