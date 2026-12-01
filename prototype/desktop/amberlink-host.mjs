@@ -5,9 +5,11 @@ import {join} from 'node:path';
 import {readFile,lstat,realpath,unlink} from 'node:fs/promises';
 import {atomic,optional} from './plugin-store.mjs';
 
+import {LinkPhone} from './link-phone.mjs';
 export class AmberLinkHost {
- constructor({directory,preferences,handlers,openPairing,uninstall,onRevoke}) {
-  Object.assign(this,{directory,preferences,handlers,openPairing,uninstall,onRevoke});
+ constructor({directory,preferences,handlers,port,uninstall,onRevoke}) {
+  Object.assign(this,{directory,preferences,handlers,uninstall,onRevoke});
+  this.phone=port?new LinkPhone(this,port):null;
   this.queue=Promise.resolve();this.server=null;this.epoch=0;
  }
  async installation() {
@@ -26,7 +28,7 @@ export class AmberLinkHost {
  async state(){
   const id=await this.installation();
   const config=id?await optional(this.preferences,null):null;
-  return {installed:!!id,capabilities:Object.keys(this.handlers),grants:id&&config?.id===id?config.grants.filter(k=>Object.hasOwn(this.handlers,k)):[]};
+  return {installed:!!id,phone:id&&this.phone?await this.phone.state():null,capabilities:Object.keys(this.handlers),grants:id&&config?.id===id?config.grants.filter(k=>Object.hasOwn(this.handlers,k)):[]};
  }
  manage(action,key,enabled){
   const task=this.queue.then(async()=>{
@@ -40,9 +42,12 @@ export class AmberLinkHost {
     this.epoch++;if(!enabled)await this.onRevoke?.();
     if(grants.size)await this.start(id);else await this.stop();
    }else if(action==='pairing'){
-    await this.openPairing(join(this.directory,'AmberLink.exe'));
+    await this.phone.invite(id);
+   }else if(action==='cancel-pairing'){this.phone.offer=null;
+   }else if(action==='forget-phone'){await this.phone.forget();
    }else if(action==='uninstall'){
     if(await this.uninstall.confirm()){
+     this.phone?.close();
      await atomic(this.preferences,{id,grants:[]});await this.stop();
      await this.uninstall.run(join(this.directory,'Uninstall.exe'));
     }
@@ -53,7 +58,17 @@ export class AmberLinkHost {
  }
  async restore(){
   const state=await this.state();
-  if(state.grants.length)await this.start(await this.installation());
+  const id=await this.installation();
+  if(state.grants.length)await this.start(id);
+  if(id&&state.phone?.paired)await this.phone.start(id);
+ }
+ async invalidatePhone(){this.epoch++;await this.onRevoke?.();}
+ async phoneRequest(action,args,id){
+  if(!Object.hasOwn(this.handlers,action)||this.installId!==id||!this.server)throw Error('DENIED');
+  const write=typeof this.handlers[action]!=='function',url=new URL('http://127.0.0.1:'+this.server.address().port+'/'+action);
+  if(!write&&action==='playtime.read'&&typeof args.group==='string')url.searchParams.set('group',args.group);
+  const res=await fetch(url,{method:write?'POST':'GET',headers:{Authorization:'Bearer '+this.secret},body:write?JSON.stringify(args):undefined,signal:AbortSignal.timeout(7500)});
+  if(res.status===403)throw Error('DENIED');if(!res.ok)throw Error('UNAVAILABLE');return res.json();
  }
  async start(id){
   if(this.server&&this.installId===id)return;
@@ -80,7 +95,7 @@ export class AmberLinkHost {
   });
   server.maxConnections=8;server.headersTimeout=5000;server.keepAliveTimeout=1000;
   await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
-  this.server=server;this.installId=id;
+  this.server=server;this.installId=id;this.secret=secret;
   try{await atomic(join(this.directory,'session.json'),{protocol:1,id,port:server.address().port,token:secret});}
   catch(e){await this.stop();throw e;}
  }

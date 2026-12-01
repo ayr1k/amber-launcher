@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import './amberlink-settings.css';
-import {useEffect,useState} from 'react';
+import qrcode from 'qrcode-generator';
+import {useEffect,useMemo,useState} from 'react';
 import {CheckSetting} from './SettingRow';
 import {ControlButton} from './ControlButton.mjs';
 import {getLocale} from '../desktop/localization.mjs';
@@ -31,14 +32,21 @@ export function useAmberLink(){
  return {state,busy,error,act};
 }
 export function AmberLinkSettings({controller:{state,busy,error,act}}){
+ const phone=state.phone||{},[copied,setCopied]=useState(false);
+ const qr=useMemo(()=>{if(!phone.offer)return null;const code=qrcode(0,'M');code.addData(phone.offer);code.make();return code.createDataURL(5,20);},[phone.offer]);
+ useEffect(()=>{setCopied(false);},[phone.offer]);
  const groups=[
   [copy('游戏与实例','Game and instances'),['instances.read','instances.launch','game.target','map.read','game.command']],
   [copy('房间与联机','Rooms and multiplayer'),['room.read','room.target','room.manage','room.command']],
   [copy('账号与记录','Accounts and history'),['accounts.read','accounts.select','playtime.read']]
  ];
  return <section className="settings-group link-settings"><h2>AmberLink</h2>
- <p>{copy('选择此启动器允许手机访问的接口。撤回后立即停止提供对应数据。','Choose what this launcher shares with your phone. Revocation takes effect immediately.')}</p>
+ <section className="link-pair"><h3>{copy('手机配对','Phone pairing')}</h3><p role="status">{phone.online?copy('手机已连接','Phone connected'):phone.paired?copy('已记住手机，等待重连','Paired · waiting for phone'):copy('尚未配对手机','No paired phone')}</p>
+ {qr?<div className="link-invite"><img src={qr} alt={copy('手机配对二维码','Phone pairing QR code')}/><div><p>{copy('在同一 Wi-Fi 下，打开 AmberLink 扫码。二维码三分钟内有效。','On the same Wi-Fi, open AmberLink and scan. This code expires in three minutes.')}</p><details><summary>{copy('使用配对链接','Use a pairing link')}</summary><input aria-label={copy('配对链接','Pairing link')} readOnly value={phone.offer} onFocus={e=>e.target.select()}/><ControlButton className="text-button" onClick={async()=>{try{await navigator.clipboard.writeText(phone.offer);setCopied(true);}catch{setCopied(false);}}}>{copied?copy('已复制','Copied'):copy('复制链接','Copy link')}</ControlButton></details>
+ <ControlButton className="text-button" onClick={()=>act('cancel-pairing')}>{copy('取消配对码','Cancel code')}</ControlButton></div></div>:<ControlButton className="button" disabled={busy} onClick={()=>act('pairing')}>{copy('配对手机','Pair phone')}</ControlButton>}
+ {phone.paired&&<ControlButton className="text-button" disabled={busy} onClick={()=>{if(window.confirm(copy('移除配对后，这部手机需要重新扫码。','Remove this phone? It will need to pair again.')))act('forget-phone');}}>{copy('移除手机配对','Remove paired phone')}</ControlButton>}</section>
+ <h3>{copy('接口权限','Interface permissions')}</h3><p>{copy('选择此启动器允许手机访问的接口。撤回后立即停止提供对应数据。','Choose what this launcher shares with your phone. Revocation takes effect immediately.')}</p>
  {groups.map(([title,keys])=><fieldset key={title}><legend>{title}</legend><div>{keys.filter(k=>state.capabilities.includes(k)).map(key=><CheckSetting key={key} title={copy(...captions[key])} checked={state.grants.includes(key)} disabled={busy} onChange={e=>act('grant',key,e.target.checked)}/>)}</div></fieldset>)}
- <div className="inline-actions"><ControlButton className="button" disabled={busy} onClick={()=>act('pairing')}>{copy('打开手机配对窗口','Open phone pairing')}</ControlButton><ControlButton className="button secondary" disabled={busy} onClick={()=>act('uninstall')}>{copy('卸载此版本的 AmberLink 依赖','Uninstall AmberLink for this edition')}</ControlButton></div>
+ <div className="inline-actions"><ControlButton className="button secondary" disabled={busy} onClick={()=>act('uninstall')}>{copy('卸载此版本的 AmberLink 依赖','Uninstall AmberLink for this edition')}</ControlButton></div>
  {error&&<p role="alert">{error}</p>}</section>;
 }

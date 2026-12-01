@@ -586,7 +586,7 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
     'playtime.read':async(query)=>{const group=query.group||'date';const accountNames=group==='account'&&(await linkHost.state()).grants.includes('accounts.read')?new Map(accounts.list().accounts.map(a=>[a.id,a.name])):new Map();return playSummary(await defaultJournal.get(),await baseCore174.listInstances(),{group},Date.now(),accountNames);},
     'room.read':async()=>{const {room}=await rooms.state();return {state:room?.state||'idle',role:room?.role||null,target:rooms.current?.invite.expires??null,servers:(await servers.list()).filter(s=>s.run?.state==='running').map(({id,name})=>({id,name}))};}
    },
-   openPairing:file=>new Promise((ok,fail)=>{const child=spawn(file,[],{shell:false,stdio:'ignore',detached:true});child.once('error',fail);child.once('spawn',()=>{child.unref();ok();});}),
+   port:IS_AMBERE?47622:47621,
    uninstall:{
     confirm:async()=>{const en=getLocale()==='en-US';return (await dialog.showMessageBox(window,{type:'question',message:en?'Uninstall AmberLink for '+PRODUCT_NAME+'?':'卸载 '+PRODUCT_NAME+' 的 AmberLink 依赖？',detail:en?'This disconnects the phone and revokes all interfaces for this edition.':'手机连接将断开，此版本已开放的接口将全部撤回。',buttons:en?['Cancel','Uninstall']:['取消','卸载'],defaultId:0,cancelId:0})).response===1;},
     run:file=>new Promise((ok,fail)=>{const child=spawn(file,['--confirmed'],{shell:false,stdio:'ignore'});child.once('error',fail);child.once('exit',code=>code===0?ok():fail(Error('Uninstall failed / 卸载失败')));})
@@ -595,7 +595,7 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
   baseCore174.linkArguments=async(item,id,meta,java)=>linkGame.args(item,await linkHost.installation()?linkHost.directory:null,id,meta,java);
   await linkHost.restore().catch(e=>console.warn('AmberLink:',e.message));
   handle('amber:link-settings',(action,key,enabled)=>linkHost.manage(action,key,enabled));
-  app.once('before-quit',()=>{linkHost.stop().catch(()=>{});});
+  app.once('before-quit',()=>{linkHost.phone.close();linkHost.stop().catch(()=>{});});
   let pluginHost=null,pluginInit=null;
   const pluginSafe=process.argv.some(x=>['--no-plugins','--safe-mode'].includes(x));
   async function pluginService(){
