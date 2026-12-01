@@ -1,3 +1,9 @@
+# 1.7.12 release verification
+
+Formal publication follows the approved merge of [PR #27](https://github.com/ayr1k/amber-launcher/pull/27) as `74dff190cb608f760edc583fbdf5791e4c0ae174`. Both task workflows passed at `5fb7793544d2bc248a3f86d2f79b9a3ec8a249dc`. [Windows and Linux checks](https://github.com/ayr1k/amber-launcher/actions/runs/46738196961) · [Windows PR installer and upgrade checks](https://github.com/ayr1k/amber-launcher/actions/runs/46738196898)
+
+The task tested upgrade from 1.7.11 in both Windows editions with existing SDK 1.0 commands, grants and storage. The SDK 1.1 playtime example passed offline packing, import, chart and table checks and clearing on revocation. Launcher-side compatibility was tested with an isolated companion setup, Minecraft demonstration worlds and loopback connections. Android hardware, public rooms, the full Minecraft version and loader matrix, and native non-Windows acceptance remain pending. The separate AmberLink companion, dependency installers and Android packages are outside the formal release. AMBER and AmberE use the public update channel. FreeBSD is experimental and supports servers and tools only. Packages are unsigned. macOS packages are not notarized.
+
 # 1.7.11 release verification
 
 Formal publication follows the approved merge of [PR #26](https://github.com/ayr1k/amber-launcher/pull/26) as `65d2404c6ec6fffc19863fb9570ae7cd759be356`. Both task workflows passed at `4e4654361e2dec69a2096b0e6145cc243c21f08c`. [Windows regression and Linux checks](https://github.com/ayr1k/amber-launcher/actions/runs/46344138522) · [PR installers, plugin acceptance and upgrades](https://github.com/ayr1k/amber-launcher/actions/runs/46344138499)

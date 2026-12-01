@@ -1,3 +1,9 @@
+## 1.7.12
+
+- Community SDK 1.1 adds host-managed settings, charts, filterable tables, playtime summaries and notifications for successful mod installations. The bundled author kit includes a playtime example alongside the existing examples. SDK 1.0 plugins retain their commands, grants and storage on upgrade.
+- Prepare the launcher host for the separately developed AmberLink companion. The host settings appear only when the matching dependency is installed; individual permissions start closed. The companion and its installers remain unreleased. This release includes launcher-side compatibility only.
+- Correct the host-side single-line command validator so ordinary letters and numeric zero are accepted in the local and room-host command paths, while control characters remain rejected.
+
 ## 1.7.11
 
 - Preview community plugins in Settings → Developer mode. Community plugins are off by default. Import a local .amberplugin or load a development folder, review its permissions and enable it explicitly.

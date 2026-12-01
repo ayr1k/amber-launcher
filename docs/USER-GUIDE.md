@@ -418,3 +418,7 @@ In Instances, register an external library to use its current directory. To make
 ## 1.7.11 Community plugin preview
 
 Open **Settings → Developer mode → Allow community plugins**. Import a local `.amberplugin` or load a source folder. Review and grant permissions individually before enabling. Use **Plugins** in the main menu to open enabled tools or settings. Select a default-library instance before running an instance action. A plugin request to start an instance requires confirmation. See the bundled [SDK 1 author guide](../prototype/desktop/plugin-kit/AUTHOR.md) for packaging, localization and permission details.
+
+## 1.7.12 Community SDK 1.1
+
+The bundled [SDK 1.1 author guide](../prototype/desktop/plugin-kit/AUTHOR.md) covers plugin settings, charts, filterable tables, playtime summaries and successful mod-install events. The playtime example is available in the author kit. Plugin installation and per-permission consent continue in Developer mode. AmberLink launcher-side compatibility is included for future use. The separate companion has yet to be released.

@@ -1,3 +1,9 @@
+# 1.7.12 发布验证
+
+正式发布基于 [PR #27](https://github.com/ayr1k/amber-launcher/pull/27) 的合并提交 `74dff190cb608f760edc583fbdf5791e4c0ae174`。任务提交 `5fb7793544d2bc248a3f86d2f79b9a3ec8a249dc` 的两项工作流均已通过。[Windows 和 Linux 检查](https://github.com/ayr1k/amber-launcher/actions/runs/46738196961) · [Windows 测试安装包及升级验证](https://github.com/ayr1k/amber-launcher/actions/runs/46738196898)
+
+任务阶段验证了两款 Windows 启动器从 1.7.11 升级，SDK 1.0 命令、授权及存储保留。SDK 1.1 游玩统计样例通过离线打包、导入、图表与表格以及撤权清屏验证。启动器宿主适配使用隔离的配套配置、演示世界与回环连接验证。Android 真机、公网房间、完整 Minecraft 版本和加载器矩阵，以及非 Windows 原生运行仍待验收。AmberLink 配套程序、依赖安装包和 Android 包不在本次正式发布范围。AMBER 与 AmberE 使用 public 更新渠道。FreeBSD 仅实验性支持服务端与工具。安装包未签名，macOS 包未公证。
+
 # 1.7.11 发布验证
 
 正式发布基于 [PR #26](https://github.com/ayr1k/amber-launcher/pull/26) 的合并提交 `65d2404c6ec6fffc19863fb9570ae7cd759be356`。任务提交 `4e4654361e2dec69a2096b0e6145cc243c21f08c` 的两项工作流均已通过。[Windows 回归和 Linux 检查](https://github.com/ayr1k/amber-launcher/actions/runs/46344138522) · [测试安装包、插件验收与升级](https://github.com/ayr1k/amber-launcher/actions/runs/46344138499)
