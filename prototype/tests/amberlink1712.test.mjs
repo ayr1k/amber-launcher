@@ -8,9 +8,19 @@ import {createServer,connect} from 'node:net';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
 import {LinkPhone} from '../desktop/link-phone.mjs';
+import {validLinkCommand} from '../desktop/link-game1712.mjs';
 import {AmberLinkHost} from '../desktop/amberlink-host.mjs';
 import {playSummary} from '../desktop/play-summary1712.mjs';
 import {readSettings,validateFields} from '../desktop/plugin-kit/settings.mjs';
+
+test('Link time presets and numeric ticks are valid single-line game and room commands',()=>{
+ for(const value of ['day','night','noon','midnight','0','13000'])assert.ok(validLinkCommand('/time set '+value),value);
+ assert.ok(validLinkCommand('/weather rain'));
+ assert.ok(validLinkCommand('/'+'a'.repeat(255)));
+ for(const value of ['time set night',null,'/'+'a'.repeat(256),'/time set\nnight','/time set\rnight','/time set\0night']){
+  assert.equal(validLinkCommand(value),false);
+ }
+});
 
 test('a reused map channel rechecks pairing and capability on every frame',async t=>{
  const directory=await mkdtemp(join(tmpdir(),'amberlink-frames-')),token='1'.repeat(64);

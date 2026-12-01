@@ -1,4 +1,4 @@
-import {LinkGame} from './link-game1712.mjs';
+import {LinkGame,validLinkCommand} from './link-game1712.mjs';
 import {AmberLinkHost} from './amberlink-host.mjs';
 import {playSummary} from './play-summary1712.mjs';
 import {Transfers174} from './transfers174.mjs';
@@ -575,13 +575,13 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
    handlers:{
     'game.target':async()=>{const g=selectedGame();const i=(await baseCore174.listInstances()).find(i=>i.id===g.instanceId);return {id:g.id,name:i?.name||g.instanceId};},
     'map.read':(query,valid)=>linkGame.request(selectedGame(),'map',null,valid,query),
-    'game.command':{run:(input,valid)=>{const g=selectedGame();if(input.target!==g.id||typeof input.command!=='string'||!input.command.startsWith('/')||input.command.length>256||/[\\r\\n\\0]/.test(input.command))throw Error('Invalid game command');return linkGame.request(g,'command',input.command,valid);}},
+    'game.command':{run:(input,valid)=>{const g=selectedGame();if(input.target!==g.id||!validLinkCommand(input.command))throw Error('Invalid game command');return linkGame.request(g,'command',input.command,valid);}},
     'instances.read':async()=>(await baseCore174.listInstances()).map(({id,name,game,status})=>({id,name,game,status})),
     'instances.launch':{run:async({id},valid)=>{const i=(await baseCore174.listInstances()).find(i=>i.id===id);if(!i||storageBusy||exitBusy||upgradeBusy)throw Error('Instance unavailable');const prefs=await settings.get();valid();await scopes170.run(null,()=>launchManaged(id,{accountId:prefs.defaultAccountId,username:'Player',memory:prefs.memory}));return {message:'已请求启动'};}},
     'accounts.read':()=>accounts.list().accounts.map(({id,name})=>({id,name})),
     'accounts.select':{run:async({id},valid)=>{if(!accounts.list().accounts.some(a=>a.id===id))throw Error('Account unavailable');const prefs=await settings.get();valid();await settings.save({...prefs,defaultAccountId:id});return {message:'已选择下次启动使用的账号'};}},
     'room.target':async()=>{const r=rooms.current;if(!r||r.role!=='host'||!rooms.active)throw Error('No hosted room');const s=(await servers.list()).find(i=>i.id===r.serverId);if(!s||!s.run)throw Error('No server');return {id:r.serverId+'@'+r.invite.expires,name:s.name};},
-    'room.command':{run:async({target,command},valid)=>{const r=rooms.current;if(!r||r.role!=='host'||!rooms.active||target!==r.serverId+'@'+r.invite.expires||typeof command!=='string'||!command.startsWith('/')||/[\\r\\n\\0]/.test(command)||command.length>256)throw Error('Invalid room command');valid();const result=await serverManagement140.consoleResult(r.serverId,command.slice(1));return {message:redact(result.text,accounts.secrets()).slice(-1800)};}},
+    'room.command':{run:async({target,command},valid)=>{const r=rooms.current;if(!r||r.role!=='host'||!rooms.active||target!==r.serverId+'@'+r.invite.expires||!validLinkCommand(command))throw Error('Invalid room command');valid();const result=await serverManagement140.consoleResult(r.serverId,command.slice(1));return {message:redact(result.text,accounts.secrets()).slice(-1800)};}},
     'room.manage':{run:async(input,valid)=>{valid();if(input.operation==='join'&&typeof input.code==='string')await rooms.join(input.code);else if(input.operation==='host'&&typeof input.serverId==='string')await rooms.host(input.serverId);else if(input.operation==='leave'&&rooms.current&&input.target===rooms.current.invite.expires)await rooms.leave();else throw Error('Room changed');return {message:'房间操作已完成'};}},
     'playtime.read':async(query)=>{const group=query.group||'date';const accountNames=group==='account'&&(await linkHost.state()).grants.includes('accounts.read')?new Map(accounts.list().accounts.map(a=>[a.id,a.name])):new Map();return playSummary(await defaultJournal.get(),await baseCore174.listInstances(),{group},Date.now(),accountNames);},
     'room.read':async()=>{const {room}=await rooms.state();return {state:room?.state||'idle',role:room?.role||null,target:rooms.current?.invite.expires??null,servers:(await servers.list()).filter(s=>s.run?.state==='running').map(({id,name})=>({id,name}))};}

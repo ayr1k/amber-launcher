@@ -5,6 +5,10 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {officialLinkSymbols} from './link-mappings1712.mjs';
 import {atomic} from './plugin-store.mjs';
 
+export function validLinkCommand(command){
+ return typeof command==='string'&&command.startsWith('/')&&command.length<=256&&!/[\r\n\0]/.test(command);
+}
+
 export class LinkGame {
  constructor(root){this.root=root;this.pending=new Map();}
  async args(item,install,sessionId,meta,java){
