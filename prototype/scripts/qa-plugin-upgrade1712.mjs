@@ -12,7 +12,7 @@ const env={...process.env,AMBER_SMOKE_ROOT:profile};delete env.ELECTRON_RUN_AS_N
 const app=await _electron.launch({executablePath:exe,args:['--qa-ui'],env,chromiumSandbox:true});
 try{
  let main;for(let i=0;i<150&&!main;i++){main=app.windows().find(w=>w.url().startsWith('amber://app/'));if(!main)await new Promise(r=>setTimeout(r,100));}
- await main.waitForFunction(()=>!!window.amberDesktop?.plugins);
+ assert.ok(main,'Installed launcher did not reach its main window');await main.waitForFunction(()=>!!window.amberDesktop?.plugins);
  const api=(...args)=>main.evaluate(args=>window.amberDesktop.plugins(...args),args);
  if(phase==='before'){
   const sample=join(profile,'source'),file=join(profile,'journal.amberplugin');await mkdir(sample);
@@ -23,7 +23,7 @@ try{
   await api('mode',null,true);await api('import');await api('enable','upgrade-regression',['storage']);
  }
  const s=await api('state'),row=s.items.find(r=>r.id==='upgrade-regression');assert.ok(row.running);assert.deepEqual(row.grants,['storage']);
- await api('open','upgrade-regression',{extension:'open'});const plugin=app.windows().find(w=>w.url().startsWith('amber-plugin:'));
+ await api('open','upgrade-regression',{extension:'open'});let plugin;for(let i=0;i<100&&!plugin;i++){plugin=app.windows().find(w=>w.url().startsWith('amber-plugin:'));if(!plugin)await new Promise(r=>setTimeout(r,100));}assert.ok(plugin);
  await plugin.getByRole('heading',{name:phase==='before'?'initialized':'saved with SDK 1.0'}).waitFor();
  assert.equal(JSON.parse(await readFile(join(profile,'community-plugins','upgrade-regression.data.json'))),'saved with SDK 1.0');
  console.log(phase,'SDK10_GRANTS_DATA_AND_COMMAND_OK');

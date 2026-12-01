@@ -588,7 +588,7 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
    },
    openPairing:file=>new Promise((ok,fail)=>{const child=spawn(file,[],{shell:false,stdio:'ignore',detached:true});child.once('error',fail);child.once('spawn',()=>{child.unref();ok();});}),
    uninstall:{
-    confirm:async()=>(await dialog.showMessageBox(window,{type:'question',message:'卸载 '+PRODUCT_NAME+' 的 AmberLink 依赖？ / Uninstall AmberLink for '+PRODUCT_NAME+'?',buttons:['取消 / Cancel','卸载 / Uninstall'],defaultId:0,cancelId:0})).response===1,
+    confirm:async()=>{const en=getLocale()==='en-US';return (await dialog.showMessageBox(window,{type:'question',message:en?'Uninstall AmberLink for '+PRODUCT_NAME+'?':'卸载 '+PRODUCT_NAME+' 的 AmberLink 依赖？',detail:en?'This disconnects the phone and revokes all interfaces for this edition.':'手机连接将断开，此版本已开放的接口将全部撤回。',buttons:en?['Cancel','Uninstall']:['取消','卸载'],defaultId:0,cancelId:0})).response===1;},
     run:file=>new Promise((ok,fail)=>{const child=spawn(file,['--confirmed'],{shell:false,stdio:'ignore'});child.once('error',fail);child.once('exit',code=>code===0?ok():fail(Error('Uninstall failed / 卸载失败')));})
    }
   });

@@ -14,7 +14,7 @@ foreach ($name in @('AMBER','AmberE')){
   $installer=if($phase -eq 'before'){$prior}else{(Resolve-Path "releases/1.7.12/$name-1.7.12-Setup-x64.exe").Path}
   $p=Start-Process $installer -ArgumentList "/S /currentuser /D=$dest" -WindowStyle Hidden -Wait -PassThru
   if($p.ExitCode -ne 0){throw 'Installer failed'}
-  node scripts/qa-plugin-upgrade1712.mjs $phase (Join-Path $dest "$name.exe") (Join-Path $out "$name-profile") (Join-Path $dest 'resources/app/desktop/plugin-kit')
+  node scripts/qa-plugin-upgrade1712.mjs $phase (Join-Path $dest "$name.exe") (Join-Path $env:APPDATA $name) (Join-Path $dest 'resources/app/desktop/plugin-kit')
   if($LASTEXITCODE -ne 0){throw "Plugin upgrade failed $phase"}
  }
 }
