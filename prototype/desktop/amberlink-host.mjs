@@ -65,11 +65,11 @@ export class AmberLinkHost {
     if(req.headers.origin||req.headers['transfer-encoding'])return deny(400);
     const size=Number(req.headers['content-length']||0);
     if(!Number.isSafeInteger(size)||size<0||size>4096)return deny(400);
-    const capability=req.url.slice(1),epoch=this.epoch;
+    const route=new URL(req.url,'http://127.0.0.1'),capability=route.pathname.slice(1),epoch=this.epoch;
     if(!Object.hasOwn(this.handlers,capability)||id!==await this.installation()||!(await this.state()).grants.includes(capability))return deny(403);
     const handler=this.handlers[capability],write=typeof handler!=='function';
     if(req.method!==(write?'POST':'GET')||(!write&&size!==0))return deny(405);
-    let input={};if(write){let body='';for await(const chunk of req)body+=chunk.toString('utf8');try{input=JSON.parse(body);}catch{return deny(400);}}
+    let input=Object.fromEntries(route.searchParams);if(write){const chunks=[];for await(const chunk of req)chunks.push(chunk);try{input=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return deny(400);}}
     const valid=()=>{if(this.server!==server||this.epoch!==epoch)throw Error('Revoked');};
     valid();const result=write?await handler.run(input,valid):await handler(input,valid);
     if(this.server!==server||this.epoch!==epoch||id!==await this.installation())return deny(403);

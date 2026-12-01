@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import './amberlink-settings.css';
 import {useEffect,useState} from 'react';
 import {CheckSetting} from './SettingRow';
 import {ControlButton} from './ControlButton.mjs';
@@ -30,9 +31,14 @@ export function useAmberLink(){
  return {state,busy,error,act};
 }
 export function AmberLinkSettings({controller:{state,busy,error,act}}){
- return <section className="settings-group"><h2>AmberLink</h2>
+ const groups=[
+  [copy('游戏与实例','Game and instances'),['instances.read','instances.launch','game.target','map.read','game.command']],
+  [copy('房间与联机','Rooms and multiplayer'),['room.read','room.target','room.manage','room.command']],
+  [copy('账号与记录','Accounts and history'),['accounts.read','accounts.select','playtime.read']]
+ ];
+ return <section className="settings-group link-settings"><h2>AmberLink</h2>
  <p>{copy('选择此启动器允许手机访问的接口。撤回后立即停止提供对应数据。','Choose what this launcher shares with your phone. Revocation takes effect immediately.')}</p>
- {state.capabilities.map(key=><CheckSetting key={key} title={copy(...captions[key])} checked={state.grants.includes(key)} disabled={busy} onChange={e=>act('grant',key,e.target.checked)}/>)}
+ {groups.map(([title,keys])=><fieldset key={title}><legend>{title}</legend><div>{keys.filter(k=>state.capabilities.includes(k)).map(key=><CheckSetting key={key} title={copy(...captions[key])} checked={state.grants.includes(key)} disabled={busy} onChange={e=>act('grant',key,e.target.checked)}/>)}</div></fieldset>)}
  <div className="inline-actions"><ControlButton className="button secondary" disabled={busy} onClick={()=>act('uninstall')}>{copy('卸载此版本的 AmberLink 依赖','Uninstall AmberLink for this edition')}</ControlButton></div>
  {error&&<p role="alert">{error}</p>}</section>;
 }

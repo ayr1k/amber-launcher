@@ -583,7 +583,7 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
     'room.target':async()=>{const r=rooms.current;if(!r||r.role!=='host'||!rooms.active)throw Error('No hosted room');const s=(await servers.list()).find(i=>i.id===r.serverId);if(!s||!s.run)throw Error('No server');return {id:r.serverId+'@'+r.invite.expires,name:s.name};},
     'room.command':{run:async({target,command},valid)=>{const r=rooms.current;if(!r||r.role!=='host'||!rooms.active||target!==r.serverId+'@'+r.invite.expires||typeof command!=='string'||!command.startsWith('/')||/[\\r\\n\\0]/.test(command)||command.length>256)throw Error('Invalid room command');valid();const result=await serverManagement140.consoleResult(r.serverId,command.slice(1));return {message:redact(result.text,accounts.secrets()).slice(-1800)};}},
     'room.manage':{run:async(input,valid)=>{valid();if(input.operation==='join'&&typeof input.code==='string')await rooms.join(input.code);else if(input.operation==='host'&&typeof input.serverId==='string')await rooms.host(input.serverId);else if(input.operation==='leave'&&rooms.current&&input.target===rooms.current.invite.expires)await rooms.leave();else throw Error('Room changed');return {message:'房间操作已完成'};}},
-    'playtime.read':()=>pluginPlaySummary({group:'date'}),
+    'playtime.read':(query)=>pluginPlaySummary({group:query.group||'date'}),
     'room.read':async()=>{const {room}=await rooms.state();return {state:room?.state||'idle',role:room?.role||null,target:rooms.current?.invite.expires??null,servers:(await servers.list()).filter(s=>s.run?.state==='running').map(({id,name})=>({id,name}))};}
    },
    uninstall:{
