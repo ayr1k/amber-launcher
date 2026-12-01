@@ -13792,5 +13792,417 @@
   "m08b98d1c3137": {
     "zh": "完整请求",
     "en": "Full request"
+  },
+  "mcf048cf5e66b": {
+    "zh": "开发者模式",
+    "en": "Developer mode"
+  },
+  "m9b2f4695e7cc": {
+    "zh": "允许社区插件",
+    "en": "Allow community plugins"
+  },
+  "m879fedbbec38": {
+    "zh": "插件操作",
+    "en": "Plugin actions"
+  },
+  "ma488e93d69cc": {
+    "zh": "来源",
+    "en": "Source"
+  },
+  "m1a2faba07b29": {
+    "zh": "授权范围 · 默认受管实例库",
+    "en": "Permissions · default managed library"
+  },
+  "me01f2b9f5bd0": {
+    "zh": "运行日志与错误",
+    "en": "Runtime log and errors"
+  },
+  "mffdfebc994b3": {
+    "zh": "从本机安装社区插件，按插件选择授权。使用 --no-plugins 启动可跳过所有插件。",
+    "en": "Install community plugins from disk and choose their permissions. Start with --no-plugins to skip every plugin."
+  },
+  "m5c087dfeb4a2": {
+    "zh": "当前为安全启动",
+    "en": "Safe startup is active"
+  },
+  "m7d27bbbcab22": {
+    "zh": "打开插件说明",
+    "en": "Open plugin documentation"
+  },
+  "maa3b9fcc74e3": {
+    "zh": "复制 AI 开发提示词",
+    "en": "Copy AI development prompt"
+  },
+  "m171fc48a2ecd": {
+    "zh": "导入本地插件",
+    "en": "Import local package"
+  },
+  "me8f0f5bdab90": {
+    "zh": "载入开发文件夹",
+    "en": "Load source folder"
+  },
+  "mbd3ed41f4f62": {
+    "zh": "插件作者说明",
+    "en": "Plugin author guide"
+  },
+  "m0393416c3bc8": {
+    "zh": "打开 SDK 文件夹",
+    "en": "Open SDK folder"
+  },
+  "m9667e2fa911a": {
+    "zh": "关闭说明",
+    "en": "Close guide"
+  },
+  "mc790a23059aa": {
+    "zh": "应用撤权",
+    "en": "Apply revocation"
+  },
+  "m1d96671062d8": {
+    "zh": "撤回授权",
+    "en": "Revoke grants"
+  },
+  "m131b13aa2659": {
+    "zh": "替换",
+    "en": "Replace"
+  },
+  "m199ec832b269": {
+    "zh": "重载开发副本",
+    "en": "Reload source"
+  },
+  "m6518e21a8e5f": {
+    "zh": "回滚",
+    "en": "Roll back"
+  },
+  "m06bc14b60f35": {
+    "zh": "卸载",
+    "en": "Uninstall"
+  },
+  "m48e1b8e3a46c": {
+    "zh": "读取实例库信息",
+    "en": "Read library information"
+  },
+  "m3cdb6ba0dd44": {
+    "zh": "读取实例信息",
+    "en": "Read instance information"
+  },
+  "mfd1151ab1466": {
+    "zh": "查看任务进度",
+    "en": "View task progress"
+  },
+  "m166b68f55796": {
+    "zh": "订阅游戏启停事件",
+    "en": "Receive game session events"
+  },
+  "m13d973b0dc45": {
+    "zh": "请求启动实例",
+    "en": "Request instance launches"
+  },
+  "meeb7db2923e8": {
+    "zh": "使用插件私有存储",
+    "en": "Use private plugin storage"
+  },
+  "mb32c7cc2c4f6": {
+    "zh": "发送桌面通知",
+    "en": "Show desktop notifications"
+  },
+  "m1648ba576d95": {
+    "zh": "读取选定的文本文件",
+    "en": "Read a selected text file"
+  },
+  "mf16697880ed3": {
+    "zh": "导出文本文件",
+    "en": "Export a text file"
+  },
+  "mbe126d8c437a": {
+    "zh": "用户已取消操作。",
+    "en": "Operation cancelled."
+  },
+  "mae9acb539528": {
+    "zh": "安全启动期间无法启用插件。",
+    "en": "Safe startup"
+  },
+  "m6a1c6f8986aa": {
+    "zh": "开发者模式已关闭。",
+    "en": "Developer mode disabled"
+  },
+  "m317625bf06fa": {
+    "zh": "找不到此插件。",
+    "en": "Plugin missing"
+  },
+  "ma97c077679c8": {
+    "zh": "此插件已安装，请选择「替换」。",
+    "en": "Already installed; choose Replace"
+  },
+  "mb918b977e7fc": {
+    "zh": "插件已启用。",
+    "en": "Already enabled"
+  },
+  "me65060d14631": {
+    "zh": "所选权限与插件声明不符。",
+    "en": "Invalid grants"
+  },
+  "me4d651235c43": {
+    "zh": "请先停用插件，再添加授权。",
+    "en": "Disable before adding permissions"
+  },
+  "m492fb5bacd7a": {
+    "zh": "没有可回滚的历史版本。",
+    "en": "No previous revision"
+  },
+  "mc2959f1ab59b": {
+    "zh": "扩展操作不可用，请检查插件是否正在运行。",
+    "en": "Inactive extension"
+  },
+  "m5fd20d234c51": {
+    "zh": "目标实例不在当前授权范围内。",
+    "en": "The selected instance is outside the granted scope."
+  },
+  "mcff1856dfc8d": {
+    "zh": "替换包的插件 ID 必须与当前插件一致。",
+    "en": "Expected same plugin ID"
+  },
+  "mfde2020a5680": {
+    "zh": "请选择开发副本的源码文件夹。",
+    "en": "Select a development folder"
+  },
+  "m24058cbc76da": {
+    "zh": "插件 ID 已改变。",
+    "en": "Plugin ID changed"
+  },
+  "m59c43994a47c": {
+    "zh": "此插件与当前 SDK 版本不兼容。",
+    "en": "Incompatible SDK range"
+  },
+  "m8bc4e097e235": {
+    "zh": "插件标识或版本号无效。",
+    "en": "Invalid identity or version"
+  },
+  "m5bf9f9f46efd": {
+    "zh": "插件包结构无效。",
+    "en": "Invalid .amberplugin envelope"
+  },
+  "mc6bf98c68387": {
+    "zh": "扩展点声明无效。",
+    "en": "Invalid extension declaration"
+  },
+  "mc2373c4669cf": {
+    "zh": "声明的 HTTPS 域名无效。",
+    "en": "Invalid HTTPS domain"
+  },
+  "me33cbad7a6ff": {
+    "zh": "清单声明了未知权限。",
+    "en": "Unknown permission"
+  },
+  "m489ed4630e65": {
+    "zh": "文件数量超限或文件名重复。",
+    "en": "Invalid file count or duplicate name"
+  },
+  "mf502ec94ee68": {
+    "zh": "插件包超过大小限制。",
+    "en": "Package too large"
+  },
+  "mba37fe9cbea6": {
+    "zh": "找不到声明的 JavaScript 入口。",
+    "en": "Missing JS entry"
+  },
+  "mcf0f4d225f51": {
+    "zh": "PNG 资源无效。",
+    "en": "Invalid PNG"
+  },
+  "m3d76817365be": {
+    "zh": "JPEG 资源无效。",
+    "en": "Invalid JPEG"
+  },
+  "md20faab2f89f": {
+    "zh": "WebP 资源无效。",
+    "en": "Invalid WebP"
+  },
+  "m2d7efd7014ec": {
+    "zh": "插件源文件超过大小限制。",
+    "en": "Source too large"
+  },
+  "m9556c412e0f2": {
+    "zh": "请选择大小在限制内的普通文件。",
+    "en": "Expected a bounded ordinary file"
+  },
+  "m5b9d0d99b36e": {
+    "zh": "文件已变化，请重新载入。",
+    "en": "File changed"
+  },
+  "mf98939fab3a0": {
+    "zh": "请选择非链接的源码文件夹。",
+    "en": "Select a real source folder"
+  },
+  "m42caaae92bd0": {
+    "zh": "源码包含链接目录。",
+    "en": "Linked directory"
+  },
+  "m34e546d457d7": {
+    "zh": "源码项目过多或包含链接。",
+    "en": "Too many entries or linked source"
+  },
+  "m825276224957": {
+    "zh": "同时运行的插件数已达上限。",
+    "en": "Runtime capacity exceeded"
+  },
+  "ma5471796fdd9": {
+    "zh": "运行插件需要 Chromium 沙箱。",
+    "en": "Chromium sandbox required"
+  },
+  "m691fe9792f28": {
+    "zh": "已安装插件数已达上限。",
+    "en": "Plugin limit exceeded"
+  },
+  "m59863cc69d29": {
+    "zh": "插件初始化超时。",
+    "en": "Plugin initialization timed out"
+  },
+  "mf2383f034b33": {
+    "zh": "插件已停止。",
+    "en": "Plugin stopped"
+  },
+  "m674a9a251a75": {
+    "zh": "已安装的插件包发生变化。",
+    "en": "Changed package"
+  },
+  "m47349df94159": {
+    "zh": "插件版本记录无效。",
+    "en": "Invalid revision"
+  },
+  "meffd4a645bc9": {
+    "zh": "已安装插件的标识无效。",
+    "en": "Invalid installed identity"
+  },
+  "m0ec85f8fd382": {
+    "zh": "插件安装记录无效。",
+    "en": "Invalid plugin registry"
+  },
+  "mdd2c196f3273": {
+    "zh": "已安装插件的标识或权限已变化。",
+    "en": "Installed identity or grants changed"
+  },
+  "ma9f71b43ae9e": {
+    "zh": "插件窗口无响应。",
+    "en": "Renderer unresponsive"
+  },
+  "mac3d5628fe47": {
+    "zh": "插件窗口超过内存限制。",
+    "en": "Renderer memory limit exceeded"
+  },
+  "me806fbbe8ec6": {
+    "zh": "插件",
+    "en": "Plugins"
+  },
+  "md52093880e1c": {
+    "zh": "管理插件",
+    "en": "Manage plugins"
+  },
+  "me561435319b3": {
+    "zh": "还没有安装插件。选择「管理插件」从本机导入。",
+    "en": "No plugins installed. Select Manage plugins to import one from disk."
+  },
+  "mdc9fa45f2bf6": {
+    "zh": "实例操作目标（默认受管库）",
+    "en": "Target instance (default managed library)"
+  },
+  "m453ee6d64131": {
+    "zh": "选择目标实例",
+    "en": "Select a target instance"
+  },
+  "m33be6b59f338": {
+    "zh": "默认库中没有实例",
+    "en": "No instances in the default library"
+  },
+  "m38c221cd86a3": {
+    "zh": "需要读取实例权限",
+    "en": "Requires permission to read instances"
+  },
+  "m0453d104e6cc": {
+    "zh": "请先选择目标实例",
+    "en": "Select a target instance first"
+  },
+  "me67c22830da8": {
+    "zh": "发送 HTTPS 请求",
+    "en": "Send HTTPS requests"
+  },
+  "m151f5aea46cf": {
+    "zh": "提示词已复制。",
+    "en": "Development prompt copied."
+  },
+  "m1505017e61a6": {
+    "zh": "{0} · 社区插件",
+    "en": "{0} · Community plugin"
+  },
+  "mce7ef28b670a": {
+    "zh": "允许",
+    "en": "Allow"
+  },
+  "m89140d4ebd88": {
+    "zh": "插件已启用",
+    "en": "Plugin enabled"
+  },
+  "m1c96439f5bef": {
+    "zh": "插件已校验并安装，启用时可选择权限。",
+    "en": "Plugin validated and installed. Choose permissions when enabling it."
+  },
+  "mc28b40ae43a6": {
+    "zh": "启用插件「{0}」",
+    "en": "Enable {0}"
+  },
+  "md6f5a743831f": {
+    "zh": "来源：{0}",
+    "en": "Source: {0}"
+  },
+  "m1e951b5edd33": {
+    "zh": "默认受管实例库",
+    "en": "Default managed library"
+  },
+  "m2cd59c1d81f7": {
+    "zh": "卸载插件「{0}」",
+    "en": "Uninstall {0}"
+  },
+  "m3946a1d32084": {
+    "zh": "删除此插件的安装包、历史版本和私有数据。",
+    "en": "Remove this plugin’s package, previous revisions and private data."
+  },
+  "m3199bb28fce5": {
+    "zh": "启动游戏「{0}」",
+    "en": "Launch {0}"
+  },
+  "m3e816e454695": {
+    "zh": "{0} 请求启动默认受管库中的 {1}，将使用启动器的账号与内存设置。",
+    "en": "{0} requests to launch {1} in the default managed library using the launcher’s account and memory settings."
+  },
+  "mdd949b2384ce": {
+    "zh": "{0} · 读取文本",
+    "en": "{0} · Read text"
+  },
+  "m43075da21a3e": {
+    "zh": "{0} · 导出新文件",
+    "en": "{0} · Export new file"
+  },
+  "mde76493b9bc6": {
+    "zh": "文本文件",
+    "en": "Text files"
+  },
+  "ma1a558bc9be9": {
+    "zh": "请等待当前插件操作完成。",
+    "en": "Wait for the current plugin operation to finish."
+  },
+  "m52e8ca9917df": {
+    "zh": "插件资源无效：{0}",
+    "en": "Invalid plugin asset: {0}"
+  },
+  "mc1e79650fbeb": {
+    "zh": "不支持的源码文件：{0}",
+    "en": "Unsupported source file: {0}"
+  },
+  "ma2f9e04c31c4": {
+    "zh": "插件操作失败：{0}",
+    "en": "Plugin operation failed: {0}"
+  },
+  "ma45987f1a85f": {
+    "zh": "社区插件",
+    "en": "Community plugins"
   }
 }

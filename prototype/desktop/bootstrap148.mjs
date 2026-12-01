@@ -12,7 +12,7 @@ if(process.argv.includes('--smoke-test')||(!app.isPackaged||BUILD_CHANNEL==='loc
 app.setName(PRODUCT_NAME);
 if(!app.requestSingleInstanceLock())app.exit(0);
 else {
-  protocol.registerSchemesAsPrivileged([{scheme:'amber',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
+  protocol.registerSchemesAsPrivileged([{scheme:'amber-plugin',privileges:{standard:true,secure:true}},{scheme:'amber',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
   app.on('second-instance',()=>startup.focus());
   app.whenReady().then(async()=>{await showStartup();await import('./main.mjs');}).catch(error=>startup.fail(error));
 }

@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+.plugin-instance-menu .inline-actions,.plugin-library .inline-actions,.plugin-management .inline-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.plugin-library .native-section,.plugin-management .native-section{overflow-wrap:anywhere}
+.plugin-instance-picker{display:grid;gap:6px;max-width:28rem}
+.plugin-grants{min-inline-size:0;margin:12px 0 16px;padding:0;border:0}
+.plugin-grants legend{padding:0;margin-bottom:8px}
+.plugin-grants-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:8px 20px}
+.plugin-grants-grid .check-setting{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;column-gap:10px;max-width:none;margin:0;padding:4px 0}
+.plugin-grants-grid .check-title{line-height:1.5rem}
+.app .plugin-grants-grid .check-setting>input[type=checkbox]{margin:calc((1.5rem - 16px)/2) 0 0}
+.plugin-grants-grid .check-setting small{margin-top:0;overflow-wrap:anywhere}
+.plugin-management details{margin-top:12px}
+.plugin-management pre{white-space:pre-wrap;overflow-wrap:anywhere}

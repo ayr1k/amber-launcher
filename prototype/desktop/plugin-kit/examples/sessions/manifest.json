@@ -1,0 +1,31 @@
+{
+  "id": "instance-sessions",
+  "name": "Session journal",
+  "nameI18n": {"zh-CN": "实例会话记录"},
+  "version": "1.0.0",
+  "sdk": {
+    "min": 1,
+    "max": 1
+  },
+  "entry": "main.js",
+  "permissions": [
+    "game.events",
+    "storage",
+    "files.write"
+  ],
+  "domains": [],
+  "extensions": [
+    {
+      "id": "journal",
+      "point": "tool",
+      "title": "Sessions",
+      "titleI18n": {"zh-CN": "会话记录"}
+    },
+    {
+      "id": "options",
+      "point": "settings",
+      "title": "Journal settings",
+      "titleI18n": {"zh-CN": "记录设置"}
+    }
+  ]
+}

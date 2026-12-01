@@ -3,7 +3,7 @@ productName: AMBER
 asar: false
 npmRebuild: false
 directories:
-  output: releases/1.4.4/AMBER
+  output: releases/${version}/AMBER
   buildResources: build
 files:
   - desktop/**/*
@@ -19,6 +19,9 @@ files:
   - '!dist/client/assets/iris.png'
   - '!dist/client/assets/modmenu.png'
   - '!dist/client/assets/fabric-api.png'
+extraResources:
+  - from: desktop/plugin-kit/sdk.d.ts
+    to: app/desktop/plugin-kit/sdk.d.ts
 extraFiles:
   - from: ../CHANGELOG.md
     to: CHANGELOG.md

@@ -549,7 +549,8 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
   handle('amber:ms-open', () => shell.openExternal(pendingCode(accounts).url));
   const skinRuns=new Set();
   let launching = false;
-  handle('amber:launch', async (id, options) => {if (launching) throw Error('正在准备启动。');launching = true;const launchAttempt=prelaunch164.begin();try {core.workflowGuard?.(id);if((await core.runtimeStatus()).processes.some(p=>p.instanceId===id&&p.state==='running'))throw Error('此实例已经在运行。');if (core.jobs.some((j) => j.instanceId===id&&j.state === 'running')) throw Error('请等待此实例安装或更新结束后启动游戏。');await recoverModUpdate(await core.instancePath(id),await contentState170(core,await core.instancePath(id)));if ((await workflows.pending()).some((p) => p.instanceId === id)) throw Error('实例安装尚未完成，请先在任务中心继续安装。');if(!core.external)await requireRoomSyncReady152(core,id);else if(options?.serverId||options?.roomSync)throw Error('External client linking requires an explicit library identity / 外部客户端联机绑定需要明确的实例库身份');await content.validateLaunch(id);const launchPrefs = await launchPreferences.get(id);options = { ...options, accountId: launchPrefs.accountId ?? options.accountId, memory: launchPrefs.memory ?? options.memory };const identity = await accounts.authorizeLaunch(options.accountId,options.username);await protection140.before(id,'daily');const skinBridge=identity.localSkin?await startSkinBridge(identity,identity.localSkin):null;let run;try{const extraJvm = identity?.server||skinBridge ? [`-javaagent:${await authAgent(core.root,fetch,{preferCache:!!skinBridge})}=${identity.server||skinBridge.url}`] : [];if(skinBridge)extraJvm.push('-Dminecraft.api.discovery.host='+skinBridge.url+'discovery');launchAttempt.controller.signal.throwIfAborted();run = await core.launch(id, { launchAttempt, username: options.username, memory: options.memory, identity, extraJvm,joinServer:options.roomSync?await rooms.sync.launchAddress(id):options.serverId?await (async()=>{const link=await environment140.links(options.serverId);if(link.localId!==id)throw Error('Select the linked client / 请选择关联客户端');const run=servers.runs.get(options.serverId);if(run?.state!=='running')throw Error('Start the server first / 请先启动服务端');return '127.0.0.1:'+run.port;})():null });if(skinBridge){const child=core.processes.get(run.id)?.child;if(child){skinRuns.add(run.id);const stopSkin=()=>{skinBridge.close();skinRuns.delete(run.id);};child.once('close',stopSkin);child.once('error',stopSkin);}else skinBridge.close();}}catch(e){skinBridge?.close();throw e;}await libraryState.launched(id, run).catch(() => {});await observe();return run;} finally {prelaunch164.finish(launchAttempt);launching = false;}});
+  handle('amber:launch', (id,options)=>launchManaged(id,options));
+  async function launchManaged(id, options, pluginSignal) {if (launching) throw Error('正在准备启动。');launching = true;const launchAttempt=prelaunch164.begin();const abortPlugin=()=>launchAttempt.controller.abort();pluginSignal?.addEventListener('abort',abortPlugin,{once:true});try {pluginSignal?.throwIfAborted();core.workflowGuard?.(id);if((await core.runtimeStatus()).processes.some(p=>p.instanceId===id&&p.state==='running'))throw Error('此实例已经在运行。');if (core.jobs.some((j) => j.instanceId===id&&j.state === 'running')) throw Error('请等待此实例安装或更新结束后启动游戏。');await recoverModUpdate(await core.instancePath(id),await contentState170(core,await core.instancePath(id)));if ((await workflows.pending()).some((p) => p.instanceId === id)) throw Error('实例安装尚未完成，请先在任务中心继续安装。');if(!core.external)await requireRoomSyncReady152(core,id);else if(options?.serverId||options?.roomSync)throw Error('External client linking requires an explicit library identity / 外部客户端联机绑定需要明确的实例库身份');await content.validateLaunch(id);const launchPrefs = await launchPreferences.get(id);options = { ...options, accountId: launchPrefs.accountId ?? options.accountId, memory: launchPrefs.memory ?? options.memory };const identity = await accounts.authorizeLaunch(options.accountId,options.username);await protection140.before(id,'daily');const skinBridge=identity.localSkin?await startSkinBridge(identity,identity.localSkin):null;let run;try{const extraJvm = identity?.server||skinBridge ? [`-javaagent:${await authAgent(core.root,fetch,{preferCache:!!skinBridge})}=${identity.server||skinBridge.url}`] : [];if(skinBridge)extraJvm.push('-Dminecraft.api.discovery.host='+skinBridge.url+'discovery');launchAttempt.controller.signal.throwIfAborted();run = await core.launch(id, { launchAttempt, username: options.username, memory: options.memory, identity, extraJvm,joinServer:options.roomSync?await rooms.sync.launchAddress(id):options.serverId?await (async()=>{const link=await environment140.links(options.serverId);if(link.localId!==id)throw Error('Select the linked client / 请选择关联客户端');const run=servers.runs.get(options.serverId);if(run?.state!=='running')throw Error('Start the server first / 请先启动服务端');return '127.0.0.1:'+run.port;})():null });if(skinBridge){const child=core.processes.get(run.id)?.child;if(child){skinRuns.add(run.id);const stopSkin=()=>{skinBridge.close();skinRuns.delete(run.id);};child.once('close',stopSkin);child.once('error',stopSkin);}else skinBridge.close();}}catch(e){skinBridge?.close();throw e;}await libraryState.launched(id, run).catch(() => {});await observe();return run;} finally {pluginSignal?.removeEventListener('abort',abortPlugin);prelaunch164.finish(launchAttempt);launching = false;}}
   handle('amber:open-instance', async (id) => {const error = await shell.openPath(await core.instancePath(id));if (error) throw new Error(error);});
 
   async function invokeLibrary170(id,graph,fn){libraryRequests170.set(id,(libraryRequests170.get(id)||0)+1);try{return await scopes170.run(graph,fn);}finally{const count=libraryRequests170.get(id)-1;if(count)libraryRequests170.set(id,count);else libraryRequests170.delete(id);}}
@@ -558,6 +559,30 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
   const libraryRunners170=new Map();
   const libraryPending170=new Set();
   const libraries170=new Libraries170(core.root,{edition:EDITION,active:id=>{const c=libraryRunners170.get(id),g=libraryGraphs170.get(id)?.graph,own=g&&scopes170.context.getStore()===g;return libraryPending170.has(id)||!own&&libraryRequests170.has(id)||!!g&&[...g.gameDirectories].some(key=>g.index.running.has(key))||!own&&!!g?.workflows.active||!!c&&(c.jobs.some(j=>j.state==='running')||[...c.processes.values()].some(p=>p.state==='running'));}});
+
+  let pluginHost=null,pluginInit=null;
+  const pluginSafe=process.argv.some(x=>['--no-plugins','--safe-mode'].includes(x));
+  async function pluginService(){
+   if(!pluginInit)pluginInit=(async()=>{
+    const {PluginHost}=await import('./plugin-host.mjs');
+    const host=new PluginHost({base,assets,owner:()=>window,services:{
+     gameRoot:baseCore174.root,protectedLibraries:async()=>(await libraries170.list()).libraries.map(l=>l.path),redact:msg=>redact(msg,accounts.secrets()),
+     libraries:async()=>[{id:'default',name:PRODUCT_NAME,kind:'managed'}],
+     instances:async()=>(await baseCore174.listInstances()).slice(0,500).map(({id,name,game,status})=>({id,name,game,status})),
+     tasks:async()=>baseCore174.jobs.slice(-150).map(({id,instanceId,state,completed,total,kind})=>({id,instanceId,state,completed,total,kind})),
+     launch:async(id,valid,signal)=>{
+      if(storageBusy||upgradeBusy||exitBusy)throw Error('Launcher busy');
+      const prefs=await settings.get();valid();
+      await scopes170.run(null,()=>launchManaged(id,{accountId:prefs.defaultAccountId,username:'Player',memory:prefs.memory},signal));
+     }
+    }});
+    pluginHost=host;await host.initialize();return host;
+   })();
+   return pluginInit;
+  }
+  baseCore174.onPluginSession=(type,record)=>pluginHost?.event(type,{instanceId:record.instanceId,
+   sessionId:record.id,at:type==='game.start'?record.startedAt:record.finishedAt});
+  handle('amber:plugins',async(action,id,value)=>(await pluginService()).manage(action,id,value));
   const transfers174=new Transfers174(libraries170,async(id,fn)=>{await libraries170.entry(id);return id==='default'?scopes170.run(null,()=>fn({core:baseCore174,content:baseContent174,workflows:baseWorkflows174})):invokeLibrary170(id,await libraryGraph170(id),()=>fn(scopes170.context.getStore()));});
   handle('amber:migration174',async(action,input={})=>{
    const libraryId=(await libraries170.list()).selected;
@@ -700,6 +725,9 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
   powerMonitor.on('suspend',()=>{schedules.suspend().catch(e=>console.error(redact(e.message)));});
   powerMonitor.on('resume',()=>{if(!exitApproved)schedules.resumeAfterSleep().catch(e=>console.error(redact(e.message)));});
   await createWindow();schedules.start();
+  if(!pluginSafe)readFile(join(app.getPath('userData'),'developer-mode.json'),'utf8')
+   .then(raw=>JSON.parse(raw)===true&&pluginService())
+   .catch(e=>{if(e.code!=='ENOENT')console.error('Plugin startup:',redact(e.message));});
   app.on('window-all-closed', () => {if (process.platform !== 'darwin') app.quit();});
   app.on('activate', () => {restoreWindow();if (!BrowserWindow.getAllWindows().length) createWindow().catch(e=>console.error(redact(e.message)));});
 }).catch((error) => {console.error(redact(error?.message || String(error)));startup.fail(Error(redact(error?.message||String(error))));});

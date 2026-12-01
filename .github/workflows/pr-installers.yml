@@ -105,6 +105,23 @@ jobs:
         run: node scripts/qa-smoke174.cjs
         env:
           AMBER_QA_OUTPUT: ${{ github.workspace }}/prototype/review174/packaged
+      - name: Exercise packaged community plugins in both editions
+        if: (github.head_ref || github.ref_name) == 'task/1.7.11-developer-plugins'
+        run: node scripts/qa-plugins1711.mjs
+      - name: Upgrade the previous stable Windows installers on disposable Windows
+        if: (github.head_ref || github.ref_name) == 'task/1.7.11-developer-plugins'
+        shell: pwsh
+        env:
+          AMBER_TEST_RUNNER: ${{ runner.environment }}
+        run: ./scripts/qa-upgrade1711.ps1
+      - name: Upload plugin UI screenshots
+        if: (github.head_ref || github.ref_name) == 'task/1.7.11-developer-plugins'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: plugin-ui-screenshots
+          path: prototype/review174/plugins/screenshots/*.png
+          retention-days: 30
+          if-no-files-found: error
       - name: Record tested revision
         shell: pwsh
         run: |
@@ -119,8 +136,11 @@ jobs:
             prototype/releases/*/*-Setup-x64.exe.sha256
             prototype/releases/*/TEST-REVISION.txt
             prototype/releases/*/*.provenance.json
-            prototype/LOCAL-TEST-1.7.10.md
+            prototype/LOCAL-TEST-1.7.11.md
             prototype/review174/packaged/result.json
+            prototype/review174/plugins/result.json
+            prototype/review174/plugins/screenshots/*.png
+            prototype/review174/plugins/upgrade.json
             prototype/review174/import-179.txt
           retention-days: 30
           if-no-files-found: error
