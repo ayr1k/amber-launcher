@@ -48,7 +48,7 @@ export function AmberLinkSettings({controller:{state,busy,error,act}}){
  if(!state?.installed)return <section className="settings-group link-settings"><h2>AmberLink</h2>
  <section className="link-pair"><h3>{copy('电脑端适配','Desktop companion')}</h3>
  <p role="status">{!state?copy('正在检测…','Checking…'):downloading?copy('正在下载并校验','Downloading and verifying')+' · '+state.percent+'%':installing?copy('正在安装…','Installing…'):copy('尚未安装。选择此版本的启动器后即可配对手机。','Not installed. Set up this launcher edition to pair your phone.')}</p>
- <ControlButton className="button" disabled={!state?.windows||busy||downloading||installing} onClick={()=>act('install')}>{copy('安装电脑端适配','Install desktop companion')}</ControlButton>
+ <div className="inline-actions"><ControlButton className="button" disabled={!state?.windows||busy||downloading||installing} onClick={()=>act('install')}>{copy('安装电脑端适配','Install desktop companion')}</ControlButton>{state?.candidate&&state?.windows&&<ControlButton className="button secondary" disabled={busy||downloading||installing} onClick={()=>act('local-candidate')}>{copy('选择已下载的候选 EXE','Choose downloaded candidate EXE')}</ControlButton>}</div>
  {error&&<p role="alert">{error}</p>}</section>{mobile}</section>;
  return <section className="settings-group link-settings"><h2>AmberLink</h2>
  <section className="link-pair"><h3>{copy('手机配对','Phone pairing')}</h3><p role="status">{phone.online?copy('手机已连接','Phone connected'):phone.paired?copy('已记住手机，等待重连','Paired · waiting for phone'):copy('尚未配对手机','No paired phone')}</p>

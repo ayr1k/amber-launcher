@@ -43,14 +43,30 @@ export async function getLinkInstaller(dir,progress,fetcher=fetch){
  if(bytes!==exe.size||'sha256:'+hash.digest('hex')!==exe.digest)throw Error('安装包校验失败 / Installer checksum mismatch');
  return path;
 }
+const candidate={size:161770512,sha256:'f312c9c443ac4c00cf3ddda918277cd349d9fb82bc167e2faae3ce56c2dc4e15'};
+export async function copyCandidate(file,dir,progress){
+ const input=await open(file,'r');
+ try{
+  const stat=await input.stat();
+  if(!stat.isFile()||stat.size!==candidate.size)throw Error('候选安装包不匹配 / Candidate installer mismatch');
+  const path=join(dir,'AmberLink-1.8.0-rc.1-Setup-x64.exe'),out=await open(path,'wx',0o600);
+  const hash=createHash('sha256');let size=0;
+  try{for await(const chunk of input.createReadStream({autoClose:false})){
+   size+=chunk.length;if(size>candidate.size)throw Error('Candidate size changed');
+   await out.writeFile(chunk);hash.update(chunk);progress(Math.floor(100*size/candidate.size));
+  }}finally{await out.close();}
+  if(size!==candidate.size||hash.digest('hex')!==candidate.sha256)throw Error('候选安装包校验失败 / Candidate installer checksum mismatch');
+  return path;
+ }finally{await input.close();}
+}
 export class LinkInstaller{
  phase='idle';percent=0;
- async install(edition){
+ async install(edition,file=null){
   if(this.phase!=='idle'||process.platform!=='win32'||!['amber','ambere'].includes(edition))throw Error('Installation unavailable');
   this.phase='downloading';this.percent=0;let dir;
   try{
    dir=await mkdtemp(join(tmpdir(),'amberlink-setup-'));
-   const path=await getLinkInstaller(dir,n=>this.percent=n);this.phase='installing';
+   const path=file?await copyCandidate(file,dir,n=>this.percent=n):await getLinkInstaller(dir,n=>this.percent=n);this.phase='installing';
    await new Promise((ok,fail)=>{const child=spawn(path,['--edition',edition],{shell:false});child.once('error',fail);child.once('exit',code=>code===0?ok():fail(Error('Installer exited '+code)));});
   }finally{try{if(dir)await rm(dir,{recursive:true,force:true});}finally{this.phase='idle';this.percent=0;}}
  }

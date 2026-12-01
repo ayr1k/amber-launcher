@@ -20,13 +20,16 @@ for(const name of ['AMBER','AmberE']){
   for(const f of ['Uninstall.exe','AmberLink.exe'])await writeFile(join(dir,f),'marker fixture');
   await writeFile(join(dir,'install.id'),randomUUID());
   await writeFile(join(dir,'phone.key'),randomBytes(32));
+  const cert=join(profile,'qa-cert.pem'),key=join(profile,'qa-key.pem');
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',key,'-out',cert,'-days','1','-subj','/CN=disposable-link-test'],{stdio:'ignore'});
+  await writeFile(join(dir,'identity.pem'),Buffer.concat(await Promise.all([cert,key].map(f=>readFile(f)))));
   for(const [language,width,height] of [['zh-CN',860,760],['zh-CN',1200,800],['en-US',860,760],['en-US',1200,800]]){
    const zh=language==='zh-CN';await app.evaluate(({BrowserWindow},[w,h])=>{const window=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith('amber://app/'));window.unmaximize();window.setContentSize(w,h);},[width,height]);
    await main.evaluate(async language=>{const api=window.amberDesktop;await api.saveSettings({...await api.settings(),language,theme:'dark'});},language);await main.reload();
    await main.getByRole('button',{name:zh?'设置':'Settings',exact:true}).first().click();const menu=main.locator('.settings-nav');await menu.getByRole('button',{name:'AmberLink',exact:true}).click();
    const label=zh?'查看实例':'View instances',box=main.getByRole('checkbox',{name:label,exact:true});
    const all=main.getByRole('button',{name:zh?'开启全部权限':'Enable all permissions',exact:true});
-   await box.waitFor();await all.click();
+   await box.waitFor();await main.getByRole('button',{name:zh?'配对手机':'Pair phone',exact:true}).click();await main.getByAltText(zh?'手机配对二维码':'Phone pairing QR code').waitFor();await main.screenshot({path:join(out,name+'-'+language+'-'+width+'x'+height+'-pairing.png')});await main.getByRole('button',{name:zh?'取消配对码':'Cancel code',exact:true}).click();await all.click();
    await main.waitForFunction(async()=>{
     const {grants,capabilities}=await window.amberDesktop.amberLink('state');
     return capabilities.length>0&&capabilities.every(k=>grants.includes(k));
@@ -43,6 +46,11 @@ for(const name of ['AMBER','AmberE']){
    await main.screenshot({path:join(out,name+'-'+language+'-'+width+'x'+height+'-revoked.png'),animations:'disabled'});
   }
   await unlink(join(dir,'install.id'));await main.getByRole('button',{name:'Install desktop companion'}).waitFor({timeout:12000}); await main.screenshot({path:join(out,name+'-uninstalled-en-US.png')});
+  const bad=join(profile,'bad.exe');await writeFile(bad,'Invalid candidate');
+  await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},bad);
+  await main.getByRole('button',{name:'Choose downloaded candidate EXE'}).click();
+  await main.getByRole('alert').filter({hasText:'Candidate installer mismatch'}).waitFor();
+  await main.screenshot({path:join(out,name+'-en-US-1200x800-invalid-exe.png')});
   const kit=resolve('releases',version,name,'win-unpacked/resources/app/desktop/plugin-kit'),pkg=join(profile,'stats.amberplugin');execFileSync(process.execPath,[join(kit,'package.mjs'),'pack',join(kit,'examples/playtime'),pkg]);
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});dialog.showMessageBox=async()=>({response:1});},pkg);
   const api=(...args)=>main.evaluate(args=>window.amberDesktop.plugins(...args),args);

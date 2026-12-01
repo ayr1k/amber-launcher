@@ -598,8 +598,14 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
   const linkInstaller=new LinkInstaller();
   handle('amber:link-settings',async(action,key,enabled)=>{
    if(action==='install')await linkInstaller.install(EDITION);
-   const state=await linkHost.manage(action==='install'?'state':action,key,enabled);
-   return {...state,phase:linkInstaller.phase,percent:linkInstaller.percent,windows:process.platform==='win32'};
+   const candidate=app.getVersion()==='1.8.0-rc.1';
+   if(action==='local-candidate'){
+    if(!candidate||process.platform!=='win32')throw Error('Candidate unavailable');
+    const file=await dialog.showOpenDialog(window,{properties:['openFile'],filters:[{name:'AmberLink RC',extensions:['exe']}]});
+    if(!file.canceled)await linkInstaller.install(EDITION,file.filePaths[0]);
+   }
+   const state=await linkHost.manage(['install','local-candidate'].includes(action)?'state':action,key,enabled);
+   return {...state,candidate,phase:linkInstaller.phase,percent:linkInstaller.percent,windows:process.platform==='win32'};
   });
   app.once('before-quit',()=>{linkHost.phone.close();linkHost.stop().catch(()=>{});});
   let pluginHost=null,pluginInit=null;
