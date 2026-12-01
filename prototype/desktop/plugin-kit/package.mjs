@@ -81,6 +81,9 @@ export async function fromFolder(folder){
 }
 export async function fromFile(path){return validate(JSON.parse(await bounded(path,packageLimit)));}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ runCLI().catch(error=>{console.error(error.message);process.exitCode=1;});
+}
+async function runCLI(){
  const [action,source,out]=process.argv.slice(2);
  if(action==='pack'&&source&&out){
   const bulk=await import('./bulk.mjs');const manifest=JSON.parse(await bounded(join(source,'manifest.json'),32768));

@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {getLinkInstaller} from '../desktop/link-installer180.mjs';
+const prefix='https://github.com/ayr1k/amberLink/releases/download/v1.8.0/';
+const hash=b=>createHash('sha256').update(b).digest('hex');
+test('verified release fixture downloads; tampering and foreign redirects fail closed',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'amberlink-test-'));t.after(()=>rm(dir,{force:true,recursive:true}));
+ const exe=Buffer.from('MZ fixture'),name='AmberLink-1.8.0-Setup-x64.exe';
+ const meta=JSON.stringify({schema:1,protocol:1,launcherMajor:1,launcherMinMinor:8,version:'1.8.0',channel:'stable',files:{windows:{name,size:exe.length,sha256:hash(exe)}}});
+ const asset=(name,b)=>({name,size:b.length,digest:'sha256:'+hash(b),browser_download_url:prefix+name});
+ const release={tag_name:'v1.8.0',draft:false,prerelease:false,assets:[asset('compatibility.json',meta),asset(name,exe)]};
+ const route=(body,redirect)=>async u=>u.origin==='https://api.github.com'?Response.json(release):u.href.endsWith('.json')?new Response(meta):redirect?new Response(null,{status:302,headers:{location:'https://example.org/file'}}):new Response(body);
+ const result=await getLinkInstaller(dir,()=>{},route(exe));assert.deepEqual(await readFile(result),exe);await rm(result);
+ await assert.rejects(getLinkInstaller(dir,()=>{},route('corrupted!')),/checksum|limit/i);await rm(result,{force:true});
+ await assert.rejects(getLinkInstaller(dir,()=>{},route('',true)),/Untrusted/);
+});

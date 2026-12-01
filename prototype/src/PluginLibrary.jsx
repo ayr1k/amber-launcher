@@ -34,7 +34,7 @@ export function PluginLibrary({controller,onManage}){
    return <article key={row.id} className="native-section">
     <h2>{pluginLabel(manifest,'name')}</h2>
     <p>{manifest.version} · {row.running?translateText("运行中"):translateText("已停止")}</p>
-    {row.running&&manifest.extensions.length>0&&<div className="inline-actions">{manifest.extensions.map(ext=>{
+    {row.running&&manifest.extensions.length>0&&<div className="inline-actions">{manifest.extensions.filter(ext=>ext.point!=='content').map(ext=>{
      const scoped=ext.point==='instance';
      const allowed=!scoped||row.grants.includes('instances.read');
      return <ControlButton key={ext.id} className="button secondary" disabled={busy||!allowed||(scoped&&!target)}
