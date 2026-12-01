@@ -13,6 +13,7 @@ for(const name of ['AMBER','AmberE']){
  const instanceId=randomUUID(),instanceDir=join(library,'instances',instanceId);
  await mkdir(instanceDir,{recursive:true});
  await writeFile(join(instanceDir,'instance.json'),JSON.stringify({schema:1,id:instanceId,name:'SDK 2 RC',game:'1.21.1',loader:'fabric',loaderVersion:'0.16.14',status:'installed',icon:'grass',createdAt:new Date().toISOString()}));
+ await writeFile(join(instanceDir,'version.json'),JSON.stringify({id:'1.21.1',libraries:[]}));
  await writeFile(join(profile,'storage.json'),JSON.stringify({schema:1,path:library,onboarded:true}));
  const env={...process.env,AMBER_SMOKE_ROOT:profile,LOCALAPPDATA:root};delete env.ELECTRON_RUN_AS_NODE;
  const app=await _electron.launch({executablePath:resolve('releases',version,name,'win-unpacked',name+'.exe'),args:['--qa-ui'],env,chromiumSandbox:true});
@@ -32,12 +33,12 @@ for(const name of ['AMBER','AmberE']){
    await main.getByRole('button',{name:zh?'设置':'Settings',exact:true}).first().click();const menu=main.locator('.settings-nav');await menu.getByRole('button',{name:'AmberLink',exact:true}).click();
    const label=zh?'查看实例':'View instances',box=main.getByRole('checkbox',{name:label,exact:true});
    const all=main.getByRole('button',{name:zh?'开启全部权限':'Enable all permissions',exact:true});
-   await box.waitFor();await main.getByRole('button',{name:zh?'配对手机':'Pair phone',exact:true}).click();await main.getByAltText(zh?'手机配对二维码':'Phone pairing QR code').waitFor();await main.screenshot({path:join(out,name+'-'+language+'-'+width+'x'+height+'-pairing.png')});await main.getByRole('button',{name:zh?'取消配对码':'Cancel code',exact:true}).click();await all.click();
+   await box.waitFor();await main.locator('.workspace-scroll:visible').first().evaluate(n=>{n.scrollTop=0;});await main.screenshot({path:join(out,name+'-'+language+'-'+width+'x'+height+'-settings.png')});await main.getByRole('button',{name:zh?'配对手机':'Pair phone',exact:true}).click();await main.getByAltText(zh?'手机配对二维码':'Phone pairing QR code').waitFor();await main.screenshot({path:join(out,name+'-'+language+'-'+width+'x'+height+'-pairing.png')});await main.getByRole('button',{name:zh?'取消配对码':'Cancel code',exact:true}).click();await all.click();
    await main.waitForFunction(async()=>{
     const {grants,capabilities}=await window.amberDesktop.amberLink('state');
     return capabilities.length>0&&capabilities.every(k=>grants.includes(k));
    });
-   assert.equal(await all.isDisabled(),true);
+   await main.waitForFunction(()=>document.querySelector('.link-permissions-head button')?.disabled&&document.querySelectorAll('.link-settings input[type=checkbox]:not(:checked)').length===0);
    assert.equal(await main.locator('.link-settings input[type=checkbox]:not(:checked)').count(),0);
    const pairActions=await main.locator('.link-pair-actions button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
    assert.equal(pairActions.length,2);
@@ -66,11 +67,11 @@ for(const name of ['AMBER','AmberE']){
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},catalog);
   await api('import');await api('enable','community-catalog',['content.provide']);
   await main.waitForFunction(async()=>!!(await window.amberDesktop.plugins('extensions')).sources.length);
-  await main.bringToFront();await main.getByRole('button',{name:'Downloads',exact:true}).first().click();
+  await main.bringToFront();await main.getByRole('button',{name:/^(Downloads|Content download)$/i}).first().click();
   const entry=main.getByRole('button',{name:'Sodium',exact:true}).first();await entry.waitFor();
   await main.screenshot({path:join(out,name+'-catalog-1200x800.png')});
   await entry.click();
-  const confirm=main.getByRole('button',{name:/install selected content|install selected.*dependenc/i}).first();
+  const confirm=main.getByRole('button',{name:/install.*(?:selected|dependenc)/i}).first();
   await confirm.waitFor({timeout:90000});await confirm.click();
   await main.waitForFunction(async id=>(await window.amberDesktop.contentList(id)).some(row=>row.projectId==='AANobbMI'&&row.enabled),instanceId,{timeout:120000});
   await main.getByRole('button',{name:'Tasks',exact:true}).first().click();await main.screenshot({path:join(out,name+'-catalog-task-1200x800.png')});
