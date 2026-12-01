@@ -67,7 +67,7 @@ export class AmberLinkHost {
   if(!Object.hasOwn(this.handlers,action)||this.installId!==id||!this.server)throw Error('DENIED');
   const write=typeof this.handlers[action]!=='function',url=new URL('http://127.0.0.1:'+this.server.address().port+'/'+action);
   if(!write&&action==='playtime.read'&&typeof args.group==='string')url.searchParams.set('group',args.group);
-  const res=await fetch(url,{method:write?'POST':'GET',headers:{Authorization:'Bearer '+this.secret},body:write?JSON.stringify(args):undefined,signal:AbortSignal.timeout(7500)});
+  const res=await fetch(url,{method:write?'POST':'GET',headers:{Authorization:'Bearer '+this.secret,'X-Link-Generation':String(this.phone.generation)},body:write?JSON.stringify(args):undefined,signal:AbortSignal.timeout(7500)});
   if(res.status===403)throw Error('DENIED');if(!res.ok)throw Error('UNAVAILABLE');return res.json();
  }
  async start(id){
@@ -87,7 +87,7 @@ export class AmberLinkHost {
     const handler=this.handlers[capability],write=typeof handler!=='function';
     if(req.method!==(write?'POST':'GET')||(!write&&size!==0))return deny(405);
     let input=Object.fromEntries(route.searchParams);if(write){const chunks=[];for await(const chunk of req)chunks.push(chunk);try{input=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return deny(400);}}
-    const valid=()=>{if(this.server!==server||this.epoch!==epoch)throw Error('Revoked');};
+    const valid=()=>{if(req.headers['x-link-generation']!==undefined&&req.headers['x-link-generation']!==String(this.phone?.generation))throw Error('Revoked');if(this.server!==server||this.epoch!==epoch)throw Error('Revoked');};
     valid();const result=write?await handler.run(input,valid):await handler(input,valid);
     if(this.server!==server||this.epoch!==epoch||id!==await this.installation())return deny(403);
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(result));
