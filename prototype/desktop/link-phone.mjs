@@ -35,13 +35,23 @@ export class LinkPhone{
  async forget(){this.close();await unlink(this.path('phone.key')).catch(e=>{if(e.code!=='ENOENT')throw e;});await this.host.invalidatePhone();}
  serve(socket){
   if(!local(socket.remoteAddress)&&socket.remoteAddress!=='127.0.0.1'){socket.destroy();return;}
-  let buffer=Buffer.alloc(0);
+  let buffer=Buffer.alloc(0),mapFrames=0;const opened=Date.now();
   const receive=async chunk=>{
    if(chunk.length+buffer.length>8192){socket.destroy();return;}buffer=Buffer.concat([buffer,chunk]);const end=buffer.indexOf(10);if(end<0)return;
-   socket.off('data',receive);let result;
-   try{result={data:await this.dispatch(JSON.parse(buffer.subarray(0,end)),this.id)};}
+   socket.pause();socket.off('data',receive);let result,keep=false;
+   try{
+    if(end!==buffer.length-1)throw Error('Invalid frame');
+    const req=JSON.parse(buffer.subarray(0,end));buffer=Buffer.alloc(0);
+    if(mapFrames&&req.action!=='map.read')throw Error('Invalid map request');
+    result={data:await this.dispatch(req,this.id)};
+    keep=req.action==='map.read'&&req.keep===true&&++mapFrames<48&&Date.now()-opened<6000;
+    if(keep)result.keep=true;
+   }
    catch(e){result={error:e.message==='AUTH'?'配对已失效，请重新配对。':e.message==='DENIED'?'此接口未开放，请在启动器设置中授权。':'当前操作不可用，请检查启动器和目标会话。',code:e.message==='AUTH'?'AUTH':e.message==='DENIED'?'DENIED':'UNAVAILABLE'};}
-   if(!socket.destroyed)socket.end(JSON.stringify(result)+'\n');
+   if(socket.destroyed)return;
+   const frame=JSON.stringify(result)+'\n';
+   if(!keep){socket.end(frame);return;}
+   socket.write(frame,()=>{if(!socket.destroyed){socket.on('data',receive);socket.resume();}});
   };
   socket.on('error',()=>{});socket.on('data',receive);
  }

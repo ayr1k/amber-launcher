@@ -3,10 +3,35 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,unlink,realpath} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
+import {createServer,connect} from 'node:net';
+import {createInterface} from 'node:readline';
+import {once} from 'node:events';
+import {LinkPhone} from '../desktop/link-phone.mjs';
 import {AmberLinkHost} from '../desktop/amberlink-host.mjs';
 import {playSummary} from '../desktop/play-summary1712.mjs';
 import {readSettings,validateFields} from '../desktop/plugin-kit/settings.mjs';
+
+test('a reused map channel rechecks pairing and capability on every frame',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'amberlink-frames-')),token='1'.repeat(64);
+ await writeFile(join(directory,'phone.key'),createHash('sha256').update(token).digest());
+ let granted=true;
+ const phone=new LinkPhone({directory,installation:async()=>'id',phoneRequest:async()=>{
+  if(!granted)throw Error('DENIED');
+  return {x:12};
+ }});
+ const server=createServer(s=>phone.serve(s));phone.listener=server;phone.id='id';
+ server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+ for(const failure of ['DENIED','AUTH']){
+  granted=true;const s=connect(server.address().port,'127.0.0.1');t.after(()=>s.destroy());
+  const lines=createInterface({input:s})[Symbol.asyncIterator]();
+  async function request(key){s.write(JSON.stringify({action:'map.read',keep:true,token:key})+'\n');return JSON.parse((await lines.next()).value);}
+  assert.deepEqual(await request(token),{data:{x:12},keep:true});
+  granted=failure!=='DENIED';
+  assert.equal((await request(failure==='AUTH'?'2'.repeat(64):token)).code,failure);
+  assert.equal((await lines.next()).done,true);
+ }
+});
 
 test('installed edition, individual grants, revocation, uninstall and reinstall',async t=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'amberlink-host-'))),dir=join(root,'amber');
