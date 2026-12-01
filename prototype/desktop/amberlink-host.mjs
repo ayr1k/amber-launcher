@@ -70,6 +70,9 @@ export class AmberLinkHost {
   if(!Object.hasOwn(this.handlers,action)||this.installId!==id||!this.server)throw Error('DENIED');
   const write=typeof this.handlers[action]!=='function',url=new URL('http://127.0.0.1:'+this.server.address().port+'/'+action);
   if(!write&&action==='playtime.read'&&typeof args.group==='string')url.searchParams.set('group',args.group);
+  if(action==='map.read')for(const key of ['view','cx','cz','step']){
+   if(Object.hasOwn(args,key))url.searchParams.set(key,String(args[key]));
+  }
   const res=await fetch(url,{method:write?'POST':'GET',headers:{Authorization:'Bearer '+this.secret,'X-Link-Generation':String(this.phone.generation)},body:write?JSON.stringify(args):undefined,signal:AbortSignal.timeout(7500)});
   if(res.status===403)throw Error('DENIED');if(!res.ok)throw Error('UNAVAILABLE');return res.json();
  }
