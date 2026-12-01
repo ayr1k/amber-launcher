@@ -1,0 +1,27 @@
+{
+  "id": "offline-atlas",
+  "name": "Offline colour atlas",
+  "nameI18n": {
+    "zh-CN": "离线色彩图集"
+  },
+  "version": "1.0.0",
+  "sdk": {
+    "min": 2,
+    "max": 2
+  },
+  "entry": "main.js",
+  "permissions": [
+    "assets.read"
+  ],
+  "domains": [],
+  "extensions": [
+    {
+      "id": "atlas",
+      "point": "home",
+      "title": "Offline colour atlas",
+      "titleI18n": {
+        "zh-CN": "离线色彩图集"
+      }
+    }
+  ]
+}

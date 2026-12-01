@@ -24,6 +24,8 @@ const permissionLabels={
   "files.write": "导出文本文件"
 };
 function permissionName(id){
+ const names={'assets.read':['读取离线资源','Read offline assets'],'plugins.message':['与其他插件通信','Message other plugins'],'tasks.create':['创建后台任务','Create background tasks'],'content.provide':['提供下载目录','Provide download catalogues']};
+ if(names[id])return th(...names[id]);
  return permissionLabels[id]?translateText(permissionLabels[id]):translateText("发送 HTTPS 请求");
 }
 export function usePlugins(){
@@ -79,7 +81,7 @@ export function DeveloperMode(){
  <CheckSetting title={th('允许社区插件','Allow community plugins')} disabled={!state||busy||state.safe} checked={!!state?.active} onChange={e=>act('mode',null,e.target.checked)}/>
  {state?.safe&&<p>{th('当前为安全启动','Safe startup is active')}</p>}
  <div className="inline-actions"><Button disabled={busy} onClick={openGuide}>{th('打开插件说明','Open plugin documentation')}</Button><Button disabled={busy} onClick={async()=>setCopied(await act('prompt'))}>{th('复制 AI 开发提示词','Copy AI development prompt')}</Button>
- {state?.active&&<><Button disabled={busy} onClick={()=>act('import')}>{th('导入本地插件','Import local package')}</Button><Button disabled={busy} onClick={()=>act('folder')}>{th('载入开发文件夹','Load source folder')}</Button></>}</div>
+ {state?.active&&<>{busy&&<Button onClick={()=>window.amberDesktop.plugins('cancel-import')}>{th('取消导入','Cancel import')}</Button>}<Button disabled={busy} onClick={()=>act('import')}>{th('导入本地插件','Import local package')}</Button><Button disabled={busy} onClick={()=>act('folder')}>{th('载入开发文件夹','Load source folder')}</Button></>}</div>
  {copied&&<p role="status">{translateText("提示词已复制。")}</p>}
  {guide&&<article className="native-section"><h3>{th('插件作者说明','Plugin author guide')}</h3><div className="inline-actions"><Button onClick={()=>act('kit')}>{th('打开 SDK 文件夹','Open SDK folder')}</Button><Button onClick={()=>setGuide('')}>{th('关闭说明','Close guide')}</Button></div><pre>{guide}</pre></article>}
  {(error||guideError)&&<p role="alert" className="error">{error||guideError}</p>}{state?.items.map(r=><PluginRow key={r.id+r.current.digest+JSON.stringify(r.grants)} row={r} act={act} busy={busy}/>)}</section>;

@@ -8,6 +8,7 @@ import {bounded,fromFile,fromFolder,check,sdk} from './plugin-kit/package.mjs';
 import {getLocale,t} from './localization.mjs';
 import {pluginLabel,pluginManagementError} from './plugin-messages.mjs';
 import {readSettings,validSetting} from './plugin-kit/settings.mjs';
+import {readAsset} from './plugin-kit/bulk.mjs';
 import {httpsText} from './plugin-network.mjs';
 
 const origin='amber-plugin://shell';
@@ -15,6 +16,7 @@ const text=(v,max)=>{check(typeof v==='string'&&Buffer.byteLength(v)<=max,'MESSA
 const grantsOf=m=>[...m.permissions,...m.domains.map(d=>'https:'+d)];
 const html='<!doctype html><html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{font:15px system-ui,sans-serif;color:#182b23;background:#fafbf8;margin:24px}table{border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #ccd6cf}button,input{font:inherit;padding:6px;margin:4px}button{cursor:pointer}pre{white-space:pre-wrap}</style><body><script type=module src="/plugin.js"></script></body></html>';
 const csp="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+import {capability,extensionsCall,extensionState} from './plugin-extensions180.mjs';
 export class PluginHost{
  constructor({base,assets,owner,services}){
   Object.assign(this,{base,assets,owner,services});
@@ -28,7 +30,7 @@ export class PluginHost{
    check(run&&e.sender===run.win.webContents&&e.senderFrame===e.sender.mainFrame&&e.senderFrame.url===origin+'/','UNKNOWN_PLUGIN');
    return run;
   };
-  ipcMain.handle('plugin:init',e=>{const r=sender(e);return {files:r.pkg.files,entry:r.pkg.manifest.entry,grants:r.grants};});
+  ipcMain.handle('plugin:init',e=>{const r=sender(e);return {files:r.pkg.files,entry:r.pkg.manifest.entry,version:r.pkg.manifest.sdk.min>=2?2:1,grants:r.grants};});
   ipcMain.handle('plugin:call',(e,method,value)=>this.call(sender(e),method,value));
   ipcMain.on('plugin:ready',e=>{try{sender(e).ready();}catch{}});
   ipcMain.on('plugin:fault',(e,reason)=>{try{const r=sender(e);this.fail(r,text(reason,1200));}catch{}});
@@ -78,7 +80,7 @@ export class PluginHost{
   wc.setWindowOpenHandler(()=>({action:'deny'}));for(const name of ['will-navigate','will-frame-navigate','will-attach-webview'])wc.on(name,e=>e.preventDefault());
   win.on('page-title-updated',e=>e.preventDefault());
   win.on('close',e=>{if(this.runs.get(id)?.win===win){e.preventDefault();win.hide();}});
-  const r={id,pkg,grants:[...grants],win,ses,senderId:wc.id,abort:new AbortController(),calls:0,rate:[],network:[],interactive:false};
+  const r={id,pkg,grants:[...grants],win,ses,senderId:wc.id,abort:new AbortController(),calls:0,rate:[],network:[],interactive:false,jobs:new Map(),sources:new Map()};
   this.runs.set(id,r);this.senders.set(wc.id,r);
   wc.on('render-process-gone',(_e,d)=>this.fail(r,'Renderer stopped: '+d.reason));
   win.on('unresponsive',()=>this.fail(r,'Renderer unresponsive'));
@@ -105,6 +107,11 @@ export class PluginHost{
  }
  async manage(action,id,value){
   if(action==='state')return this.state();
+  if(action==='extensions')return extensionState(this.runs);
+  if(action==='task-cancel'){
+   const r=this.runs.get(id);check(r?.jobs.delete(value),'Task ended');
+   r.win.webContents.send('plugin:event',{type:'tasks.cancelled',value:{id:value}});return extensionState(this.runs);
+  }
   if(action==='docs')return readFile(join(this.kit,'AUTHOR.md'),'utf8');
   if(action==='kit'){const error=await shell.openPath(this.kit);check(!error,error);return this.state();}
   if(action==='prompt'){
@@ -112,6 +119,7 @@ export class PluginHost{
    clipboard.writeText('使用以下 SDK 开发独立社区插件，交付源码及可安装包。 Build an independent plugin and deliver source and an installable package.\n'+guide+'\n'+types);
    return this.state();
   }
+  if(action==='cancel-import'){this.importAbort?.abort(Error('CANCELLED'));return this.state();}
   check(!this.busy,t('请等待当前插件操作完成。'));this.busy=true;
   try{
    if(action==='mode'){
@@ -132,10 +140,9 @@ export class PluginHost{
      const result=await dialog.showOpenDialog(this.owner(),{properties:[folder?'openDirectory':'openFile'],...(!folder&&{filters:[{name:t('社区插件'),extensions:['amberplugin']}]})});
      if(result.canceled)return this.state();path=result.filePaths[0];
     }
-    const pkg=folder?await fromFolder(path):await fromFile(path);
+    this.importAbort=new AbortController();
     const expected=reload||action==='replace'?id:null;
-    if(expected)check(row&&pkg.manifest.id===id,'Expected same plugin ID');
-    const key=await this.store.install(pkg,path,folder,expected);
+    const key=await this.store.installPath(path,folder,expected,this.importAbort.signal);
     this.stop(key);await this.store.collect();this.log(key,'插件已校验并安装，启用时可选择权限。','message');
    }else{
     check(row,'Plugin missing');
@@ -156,7 +163,7 @@ export class PluginHost{
      }else if(action==='restrict'){
      check(Array.isArray(value)&&value.every(p=>row.grants.includes(p)),'Disable before adding permissions');
      const r=this.runs.get(id);
-     if(r){r.grants=[...value];const old=r.abort;r.abort=new AbortController();old.abort(Error('REVOKED'));
+     if(r){if(!value.includes('tasks.create')){for(const job of r.jobs.keys())r.win.webContents.send('plugin:event',{type:'tasks.cancelled',value:{id:job}});r.jobs.clear();}if(!value.includes('content.provide'))r.sources.clear();r.grants=[...value];const old=r.abort;r.abort=new AbortController();old.abort(Error('REVOKED'));
       r.win.webContents.send('plugin:event',{type:'permissions',value:r.grants});}
      await this.store.update(rows=>{rows[id].grants=[...value];});
     }else if(action==='disable'||action==='revoke'){
@@ -178,7 +185,7 @@ export class PluginHost{
     }else throw Error('Unknown management operation');
    }
    return this.state();
-  }catch(e){throw Error(pluginManagementError(e.message));}finally{this.busy=false;}
+  }catch(e){throw Error(pluginManagementError(e.message));}finally{this.busy=false;this.importAbort=null;}
  }
  async checkPickedDirectory(path){
   const canonical=await realpath(dirname(path));
@@ -195,10 +202,16 @@ export class PluginHost{
   const valid=()=>{guard();signal.throwIfAborted();};
   const perform=async()=>{
    text(JSON.stringify(value),65536);text(method,64);
-   const permission=method.startsWith('storage.')?'storage':method;
+   const permission=capability(method);
    if(!['https','log','settings.get'].includes(method))check(r.grants.includes(permission),'PERMISSION_DENIED');
    let result=null;const file=join(this.root,r.id+'.data.json');
    switch(method){
+    case 'tasks.start':case 'tasks.update':case 'tasks.finish':case 'content.provide':case 'plugins.message':
+     check(r.pkg.manifest.sdk.min===2,'Incompatible SDK');result=extensionsCall(r,method,value,this.runs);break;
+    case 'assets.read':{
+     const item=this.store.registry[r.id]?.current;check(item?.header,'Missing bulk asset');
+     result=await readAsset(join(this.root,item.digest+'.amberplugin'),item.header,value.offset,value.length);break;
+    }
     case 'log':this.log(r.id,text(value,1000),'author');break;
     case 'playtime.read':result=await this.services.playSummary(value||{});break;
     case 'libraries.read':result=await this.services.libraries();break;

@@ -1,0 +1,25 @@
+{
+  "id": "anvil-order",
+  "name": "Anvil order calculator",
+  "nameI18n": {
+    "zh-CN": "附魔顺序计算器"
+  },
+  "version": "1.0.0",
+  "sdk": {
+    "min": 2,
+    "max": 2
+  },
+  "entry": "main.js",
+  "permissions": [],
+  "domains": [],
+  "extensions": [
+    {
+      "id": "calculate",
+      "point": "navigation",
+      "title": "Anvil order calculator",
+      "titleI18n": {
+        "zh-CN": "附魔顺序计算器"
+      }
+    }
+  ]
+}

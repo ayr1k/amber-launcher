@@ -14212,5 +14212,37 @@
   "m6d7d333cb205": {
     "zh": "订阅模组安装完成事件",
     "en": "Subscribe to completed mod installations"
+  },
+  "mb6aab009aefa": {
+    "zh": "候选版",
+    "en": "Release candidate"
+  },
+  "m930661f897b5": {
+    "zh": "插件内容源",
+    "en": "Plugin catalogues"
+  },
+  "ma16724654f48": {
+    "zh": "筛选项目",
+    "en": "Filter projects"
+  },
+  "m9ece30390a92": {
+    "zh": "插件任务",
+    "en": "Plugin tasks"
+  },
+  "m6de5bd4c6b57": {
+    "zh": "读取离线资源",
+    "en": "Read offline assets"
+  },
+  "ma041a23fb703": {
+    "zh": "与其他插件通信",
+    "en": "Message other plugins"
+  },
+  "m005fd8d92a55": {
+    "zh": "创建后台任务",
+    "en": "Create background tasks"
+  },
+  "mb5e9313e16d2": {
+    "zh": "提供下载目录",
+    "en": "Provide download catalogues"
   }
 }

@@ -12,7 +12,8 @@ import { stepLabel } from './instance-status.mjs';
 import { useEffect, useState } from 'react';
 import { ProblemNotice } from './ProblemNotice';
 const labels = { get running() {return translateText("进行中");}, get done() {return translateText("已完成");}, get failed() {return translateText("失败");}, get cancelled() {return translateText("已取消");} };
-export function TaskCenter(props){useLocale();const [tab,setTab]=useState('activity');return <><nav className="store-tabs" aria-label={translateText("任务")}><ControlButton aria-pressed={tab==='activity'} onClick={()=>setTab('activity')}>{translateText("下载与活动")}</ControlButton><ControlButton aria-pressed={tab==='scheduled'} onClick={()=>setTab('scheduled')}>{translateText("服务端定时任务")}</ControlButton></nav>{tab==='scheduled'?<ServerSchedulesPanel/>:<TaskActivity {...props}/>}</>;}
+import {PluginExtensions} from './PluginExtensions180';
+export function TaskCenter(props){useLocale();const [tab,setTab]=useState('activity');return <><nav className="store-tabs" aria-label={translateText("任务")}><ControlButton aria-pressed={tab==='activity'} onClick={()=>setTab('activity')}>{translateText("下载与活动")}</ControlButton><ControlButton aria-pressed={tab==='scheduled'} onClick={()=>setTab('scheduled')}>{translateText("服务端定时任务")}</ControlButton></nav>{tab==='scheduled'?<ServerSchedulesPanel/>:<><TaskActivity {...props}/><PluginExtensions/></>}</>;}
 function TaskActivity({ instances, settings, onOpen }) {const libraryApi170=useLibraryApi170();useLocale();
   const [listDensity,setListDensity]=useListDensity('tasks'),[query,setQuery]=useState('');
   const matches=(name)=>String(name||'').toLowerCase().includes(query.toLowerCase());

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AMBER community plugin SDK 1",
+  "title": "AMBER community plugin SDK 1 and 2",
   "type": "object",
   "required": [
     "id",
@@ -39,7 +39,10 @@
       ],
       "properties": {
         "min": {
-          "const": 1
+          "enum": [
+            1,
+            2
+          ]
         },
         "max": {
           "type": "integer",
@@ -68,7 +71,11 @@
           "files.read",
           "files.write",
           "playtime.read",
-          "mods.events"
+          "mods.events",
+          "assets.read",
+          "tasks.create",
+          "plugins.message",
+          "content.provide"
         ]
       }
     },
@@ -101,7 +108,10 @@
               "tool",
               "instance",
               "settings",
-              "command"
+              "command",
+              "navigation",
+              "home",
+              "content"
             ]
           },
           "titleI18n": {
