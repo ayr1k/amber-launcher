@@ -9,7 +9,7 @@ function midnight(value){
  const d=new Date(value+'T00:00:00');if(dayKey(d)!==value)throw Error('INVALID_DATE');return +d;
 }
 function nextDay(start){const d=new Date(start);d.setDate(d.getDate()+1);d.setHours(0,0,0,0);return +d;}
-export function playSummary(journal,instances,query={},now=Date.now()){
+export function playSummary(journal,instances,query={},now=Date.now(),accountNames=new Map()){
  const today=dayKey(now),past=new Date(now);past.setDate(past.getDate()-6);
  const from=midnight(query.from??dayKey(past)),end=nextDay(midnight(query.to??today)),group=query.group??'date';
  if(!['date','account','instance'].includes(group)||from>=end||end-from>367*86400000)throw Error('INVALID_RANGE');
@@ -24,7 +24,7 @@ export function playSummary(journal,instances,query={},now=Date.now()){
  for(const s of journal.sessions){
   if(s.accountId&&!aliases.has(s.accountId))aliases.set(s.accountId,'#'+(aliases.size+1));
   const key=group==='account'?s.accountId:s.instanceId;
-  const label=group==='account'?(aliases.get(key)||'—'):(names.get(key)||'—');
+  const label=group==='account'?(accountNames.get(key)||aliases.get(key)||'—'):(names.get(key)||'—');
   function record(time,ms,partial){
    const item=group==='date'?rows.get(dayKey(time)):row(key,label,whole);
    if(!item)return;

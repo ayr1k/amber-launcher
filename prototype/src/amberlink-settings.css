@@ -2,4 +2,5 @@
 .link-settings legend{padding:0 12px 0 0;font-weight:650}
 .link-settings fieldset>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:2px 18px}
 .link-settings fieldset .check-setting{min-height:42px;max-width:none;margin:0;padding:4px 0;align-items:center}
+.app .link-settings fieldset .check-setting>input[type=checkbox]{margin:0}
 .link-settings .check-setting>span{min-width:0;overflow-wrap:anywhere}

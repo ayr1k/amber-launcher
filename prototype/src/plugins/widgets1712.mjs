@@ -8,10 +8,12 @@ export function renderWidget(node,locale){
   const max=Math.max(1,...node.points.map(p=>p.value??0)),step=460/Math.max(1,node.points.length);
   function shape(tag,attrs){const element=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))element.setAttribute(k,String(v));svg.append(element);}
   shape('line',{x1:8,y1:135,x2:472,y2:135,stroke:'#75857b'});
-  let prev=null;node.points.forEach((p,i)=>{if(p.value===null){prev=null;return;}const x=10+step*(i+.5),y=135-(p.value/max)*120;
-   if(node.kind==='bar')shape('rect',{x:x-step*.35,y,width:step*.7,height:135-y,fill:'#326849'});
-   else{if(prev)shape('line',{x1:prev.x,y1:prev.y,x2:x,y2:y,stroke:'#326849','stroke-width':2});shape('circle',{cx:x,cy:y,r:2,fill:'#326849'});prev={x,y};}
+  const path=[];let gap=true;
+  node.points.forEach((p,i)=>{if(p.value===null){gap=true;return;}const x=10+step*(i+.5),y=135-(p.value/max)*120;
+   if(node.kind==='bar')path.push('M'+(x-step*.35)+' 135 V'+y+' h'+step*.7+' V135 Z');
+   else path.push((gap?'M':'L')+x+' '+y+' l0.01 0');gap=false;
   });
+  shape('path',{d:path.join(' '),fill:node.kind==='bar'?'#326849':'none',stroke:'#326849','stroke-width':2,'stroke-linecap':'round'});
   figure.append(svg);const detail=document.createElement('details'),summary=document.createElement('summary');summary.textContent=zh?'查看图表数据':'View chart data';detail.append(summary);for(const p of node.points){const li=document.createElement('p');li.textContent=p.label+' · '+(p.value??(zh?'缺少记录':'Missing records'));detail.append(li);}figure.append(detail);return figure;
  }
  if(!array(node.columns,8)||!node.columns.length||!node.columns.every(c=>typeof c==='string')||!array(node.rows,500)||!node.rows.every(r=>array(r,8)&&r.length===node.columns.length&&r.every(v=>typeof v==='string'||Number.isFinite(v))))throw Error('Invalid table');

@@ -7,7 +7,10 @@ export function renderTree(tree,assets,emit,locale){
  function build(node,depth){
   if(++count>800||depth>24)throw Error('UI budget exceeded');
   if(typeof node==='string'||typeof node==='number')return document.createTextNode(String(node));
-  if(node?.tag==='chart'||node?.tag==='dataTable')return renderWidget(node,locale);
+  if(node?.tag==='chart'||node?.tag==='dataTable'){
+   const cells=node.tag==='chart'?(node.points?.length||0)+10:Math.min(node.rows?.length||0,Math.min(50,Math.max(1,Number.isInteger(node.pageSize)?node.pageSize:10)))*(1+(node.columns?.length||0))+20;
+   count+=cells;if(count>800)throw Error('UI budget exceeded');return renderWidget(node,locale);
+  }
   if(!node||!tags.has(node.tag))throw Error('Unsupported element');
   const el=document.createElement(node.tag);
   if(node.text!==undefined)el.textContent=String(node.text);

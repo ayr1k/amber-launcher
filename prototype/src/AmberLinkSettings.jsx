@@ -39,6 +39,6 @@ export function AmberLinkSettings({controller:{state,busy,error,act}}){
  return <section className="settings-group link-settings"><h2>AmberLink</h2>
  <p>{copy('选择此启动器允许手机访问的接口。撤回后立即停止提供对应数据。','Choose what this launcher shares with your phone. Revocation takes effect immediately.')}</p>
  {groups.map(([title,keys])=><fieldset key={title}><legend>{title}</legend><div>{keys.filter(k=>state.capabilities.includes(k)).map(key=><CheckSetting key={key} title={copy(...captions[key])} checked={state.grants.includes(key)} disabled={busy} onChange={e=>act('grant',key,e.target.checked)}/>)}</div></fieldset>)}
- <div className="inline-actions"><ControlButton className="button secondary" disabled={busy} onClick={()=>act('uninstall')}>{copy('卸载此版本的 AmberLink 依赖','Uninstall AmberLink for this edition')}</ControlButton></div>
+ <div className="inline-actions"><ControlButton className="button" disabled={busy} onClick={()=>act('pairing')}>{copy('打开手机配对窗口','Open phone pairing')}</ControlButton><ControlButton className="button secondary" disabled={busy} onClick={()=>act('uninstall')}>{copy('卸载此版本的 AmberLink 依赖','Uninstall AmberLink for this edition')}</ControlButton></div>
  {error&&<p role="alert">{error}</p>}</section>;
 }

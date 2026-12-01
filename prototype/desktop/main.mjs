@@ -583,15 +583,16 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
     'room.target':async()=>{const r=rooms.current;if(!r||r.role!=='host'||!rooms.active)throw Error('No hosted room');const s=(await servers.list()).find(i=>i.id===r.serverId);if(!s||!s.run)throw Error('No server');return {id:r.serverId+'@'+r.invite.expires,name:s.name};},
     'room.command':{run:async({target,command},valid)=>{const r=rooms.current;if(!r||r.role!=='host'||!rooms.active||target!==r.serverId+'@'+r.invite.expires||typeof command!=='string'||!command.startsWith('/')||/[\\r\\n\\0]/.test(command)||command.length>256)throw Error('Invalid room command');valid();const result=await serverManagement140.consoleResult(r.serverId,command.slice(1));return {message:redact(result.text,accounts.secrets()).slice(-1800)};}},
     'room.manage':{run:async(input,valid)=>{valid();if(input.operation==='join'&&typeof input.code==='string')await rooms.join(input.code);else if(input.operation==='host'&&typeof input.serverId==='string')await rooms.host(input.serverId);else if(input.operation==='leave'&&rooms.current&&input.target===rooms.current.invite.expires)await rooms.leave();else throw Error('Room changed');return {message:'房间操作已完成'};}},
-    'playtime.read':(query)=>pluginPlaySummary({group:query.group||'date'}),
+    'playtime.read':async(query)=>{const group=query.group||'date';const accountNames=group==='account'&&(await linkHost.state()).grants.includes('accounts.read')?new Map(accounts.list().accounts.map(a=>[a.id,a.name])):new Map();return playSummary(await defaultJournal.get(),await baseCore174.listInstances(),{group},Date.now(),accountNames);},
     'room.read':async()=>{const {room}=await rooms.state();return {state:room?.state||'idle',role:room?.role||null,target:rooms.current?.invite.expires??null,servers:(await servers.list()).filter(s=>s.run?.state==='running').map(({id,name})=>({id,name}))};}
    },
+   openPairing:file=>new Promise((ok,fail)=>{const child=spawn(file,[],{shell:false,stdio:'ignore',detached:true});child.once('error',fail);child.once('spawn',()=>{child.unref();ok();});}),
    uninstall:{
     confirm:async()=>(await dialog.showMessageBox(window,{type:'question',message:'卸载 '+PRODUCT_NAME+' 的 AmberLink 依赖？ / Uninstall AmberLink for '+PRODUCT_NAME+'?',buttons:['取消 / Cancel','卸载 / Uninstall'],defaultId:0,cancelId:0})).response===1,
-    run:file=>new Promise((ok,fail)=>{const child=spawn(file,[],{shell:false,stdio:'ignore'});child.once('error',fail);child.once('exit',code=>code===0?ok():fail(Error('Uninstall failed / 卸载失败')));})
+    run:file=>new Promise((ok,fail)=>{const child=spawn(file,['--confirmed'],{shell:false,stdio:'ignore'});child.once('error',fail);child.once('exit',code=>code===0?ok():fail(Error('Uninstall failed / 卸载失败')));})
    }
   });
-  baseCore174.linkArguments=async(item,id)=>linkGame.args(item,await linkHost.installation()?linkHost.directory:null,id);
+  baseCore174.linkArguments=async(item,id,meta,java)=>linkGame.args(item,await linkHost.installation()?linkHost.directory:null,id,meta,java);
   await linkHost.restore().catch(e=>console.warn('AmberLink:',e.message));
   handle('amber:link-settings',(action,key,enabled)=>linkHost.manage(action,key,enabled));
   app.once('before-quit',()=>{linkHost.stop().catch(()=>{});});

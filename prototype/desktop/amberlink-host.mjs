@@ -6,8 +6,8 @@ import {readFile,lstat,realpath,unlink} from 'node:fs/promises';
 import {atomic,optional} from './plugin-store.mjs';
 
 export class AmberLinkHost {
- constructor({directory,preferences,handlers,uninstall,onRevoke}) {
-  Object.assign(this,{directory,preferences,handlers,uninstall,onRevoke});
+ constructor({directory,preferences,handlers,openPairing,uninstall,onRevoke}) {
+  Object.assign(this,{directory,preferences,handlers,openPairing,uninstall,onRevoke});
   this.queue=Promise.resolve();this.server=null;this.epoch=0;
  }
  async installation() {
@@ -39,6 +39,8 @@ export class AmberLinkHost {
     await atomic(this.preferences,{id,grants:[...grants]});
     this.epoch++;if(!enabled)await this.onRevoke?.();
     if(grants.size)await this.start(id);else await this.stop();
+   }else if(action==='pairing'){
+    await this.openPairing(join(this.directory,'AmberLink.exe'));
    }else if(action==='uninstall'){
     if(await this.uninstall.confirm()){
      await atomic(this.preferences,{id,grants:[]});await this.stop();
