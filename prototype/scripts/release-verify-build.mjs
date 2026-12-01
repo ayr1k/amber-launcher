@@ -1,3 +1,4 @@
+import {exportSource} from './source-archive.mjs';
 // Build and archive only. There is no publishing operation in this entry point.
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,statSync} from 'node:fs';
@@ -21,7 +22,7 @@ execFileSync(process.execPath,['--test','--test-concurrency=2',...tests],{cwd:ro
 run('build');run('test:sites');run('release:check');run('desktop:smoke');
 run(args.includes('--windows-only')?'package:editions':'package:all',...(channel==='public'?['--public']:[]));
 const out=join(root,'releases',pkg.version);
-execFileSync('git',['archive','--format=zip','-o',join(out,'source-'+sha+'.zip'),sha],{cwd:root});
+exportSource(root,sha,join(out,'source-'+sha+'.zip'));
 const files=readdirSync(out).filter(n=>/\.(exe|zip|deb|tar\.gz)$/.test(n)).map(name=>{
  const path=join(out,name);return {name,bytes:statSync(path).size,sha256:createHash('sha256').update(readFileSync(path)).digest('hex')};
 });
