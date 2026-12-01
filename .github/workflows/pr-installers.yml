@@ -125,8 +125,8 @@ jobs:
       - name: Verify installed dependency settings and SDK 1.1
         if: contains(fromJSON('["task/1.7.12-sdk-amberlink","codex/1.8.0-launcher-rc"]'), github.head_ref || github.ref_name)
         run: node scripts/qa-amberlink1712.mjs
-      - name: Upgrade 1.7.11 installations with a running SDK 1.0 plugin
-        if: (github.head_ref || github.ref_name) == 'task/1.7.12-sdk-amberlink'
+      - name: Upgrade previous stable installations with a running SDK 1.0 plugin
+        if: contains(fromJSON('["task/1.7.12-sdk-amberlink","codex/1.8.0-launcher-rc"]'), github.head_ref || github.ref_name)
         run: ./scripts/qa-upgrade1712.ps1
       - name: Record tested revision
         shell: pwsh
