@@ -1,6 +1,6 @@
 {
   "name": "amber-launcher",
-  "version": "1.8.0-rc.1",
+  "version": "1.8.0",
   "license": "MPL-2.0",
   "main": "desktop/bootstrap148.mjs",
   "private": true,
@@ -18,7 +18,8 @@
     "release:source": "node scripts/release-check.mjs && node scripts/prepare-github.mjs",
     "package:installer": "pnpm build && electron-builder --win nsis --x64 --publish never",
     "package:editions": "node scripts/package-editions.mjs",
-    "package:all": "node scripts/package-all141.mjs"
+    "package:all": "node scripts/package-all141.mjs",
+    "release:verify-build": "node scripts/release-verify-build.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",

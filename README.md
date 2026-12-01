@@ -103,3 +103,6 @@ This section thanks users whose suggestions have been accepted into the project.
 - **Bilibili user @北目宁游戏 (UID 391446396)** — proposed letting a host select a modded environment and letting players confirm downloading the host's mods after joining the room. This inspired the room client environment synchronization introduced in 1.5.2.
 - **Bilibili user @萨拉赫蒙-十恶不赦 (UID 2003495984)** — suggested memory optimization, inspiring the manual launcher-only memory optimization introduced in 1.6.0. Thank you for the idea!
 - **Bilibili user @岩熵 (UID 1616300586)** — whose suggestions inspired the broader .minecraft game-library management and related features in 1.7.0, including data-location choices, external-library management and recovery. Thank you for the idea!
+
+## Release preparation
+See [fixed-source verify-only builds](docs/RELEASE-BUILD.md). Building does not publish a release.

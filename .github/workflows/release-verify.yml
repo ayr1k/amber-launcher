@@ -1,0 +1,43 @@
+name: Reviewed source packaging (never publish)
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha: {description: Exact reviewed workflow commit, required: true}
+      public_channel: {type: boolean, default: false}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: windows-latest
+    environment: ${{ inputs.public_channel && 'amber-release-build' || 'amber-verification' }}
+    defaults:
+      run: {working-directory: prototype}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {ref: "${{ github.sha }}", persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with: {node-version: '24.22.3', package-manager-cache: false}
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with: {version: '11.25.0', package_json_file: prototype/package.json}
+      - name: Validate SHA and build without publication
+        shell: pwsh
+        env:
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+          PUBLIC_CHANNEL: ${{ inputs.public_channel }}
+          AMBER_CURSEFORGE_API_KEY: ${{ inputs.public_channel && secrets.AMBER_CURSEFORGE_API_KEY || '' }}
+        run: |
+          if ($env:EXPECTED_SHA -ne $env:GITHUB_SHA) {throw 'Workflow/source SHA mismatch'}
+          $flags=@('--source-sha',$env:EXPECTED_SHA)
+          if ($env:PUBLIC_CHANNEL -eq 'true') {$flags+='--public'}
+          pnpm release:verify-build @flags
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-verification-${{ github.sha }}
+          path: |
+            prototype/releases/*/*.exe
+            prototype/releases/*/*.zip
+            prototype/releases/*/*.deb
+            prototype/releases/*/*.tar.gz
+            prototype/releases/*/*.json
+            prototype/releases/*/*.sha256
+          if-no-files-found: error
