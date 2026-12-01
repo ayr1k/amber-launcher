@@ -110,11 +110,12 @@ export class VanillaLauncher extends LauncherCore {
   try{await writeFile(lockPath,JSON.stringify({id:sessionId,pid:process.pid,game:false,gameDirectory,gameDirectoryIdentity}),{flag:'wx'});}catch(e){if(e.code!=='EEXIST')throw e;await this.requireStopped(dir);await rm(lockPath,{force:true});await writeFile(lockPath,JSON.stringify({id:sessionId,pid:process.pid,game:false,gameDirectory,gameDirectoryIdentity}),{flag:'wx'});}
   let graphics={state:'system',mode:'system'};try{graphics=await this.beforeJavaLaunch?.(java.path)||graphics;}catch{graphics={state:'failed',mode:'unknown'};}
   if(launchAttempt?.controller.signal.aborted){try{const lock=JSON.parse(await readFile(lockPath,'utf8'));if(lock.id===sessionId)await rm(lockPath,{force:true});}catch{}launchAttempt.controller.signal.throwIfAborted();}
+  let linkArgs=[];try{linkArgs=await this.linkArguments?.(item,sessionId,meta,java)||[];args.unshift(...linkArgs);}catch{/* An optional companion must not prevent normal game startup. */}
   const logFile=await open(logPath,'wx');
   if(launchAttempt?.controller.signal.aborted){await logFile.close();try{const lock=JSON.parse(await readFile(lockPath,'utf8'));if(lock.id===sessionId)await rm(lockPath,{force:true});}catch{}launchAttempt.controller.signal.throwIfAborted();}
   if(launchAttempt)launchAttempt.phase='launched';
   const child=spawn(java.path,args,{cwd:runtime.gameDirectory||dir,shell:false,windowsHide:false,detached:true,stdio:['ignore',logFile.fd,logFile.fd],env:{...process.env,JAVA_TOOL_OPTIONS:'',_JAVA_OPTIONS:'',JDK_JAVA_OPTIONS:''}});
-  const record={id:sessionId,accountId:identity.accountId||null,instanceId:id,child,pid:child.pid,gameDirectory,gameDirectoryIdentity,state:'running',startedAt:new Date().toISOString(),logPath,tail:'',username,javaPath:java.path,javaVersion:java.version,memory,graphics,renderer:null};this.processes.set(record.id,record);
+  const record={id:sessionId,linkAdapter:linkArgs.length?(linkArgs[0].startsWith('-javaagent:')?'properties':'fabric'):null,accountId:identity.accountId||null,instanceId:id,child,pid:child.pid,gameDirectory,gameDirectoryIdentity,state:'running',startedAt:new Date().toISOString(),logPath,tail:'',username,javaPath:java.path,javaVersion:java.version,memory,graphics,renderer:null};this.processes.set(record.id,record);
   const logTimer=setInterval(async()=>{record.tail=await logTail(logPath);record.renderer=rendererFromLog(record.tail)||record.renderer;},1200);logTimer.unref();
   child.on('error',error=>{record.state='failed';record.error=error.message;});
   const releaseLock=async()=>{try{const current=JSON.parse(await readFile(lockPath,'utf8'));if(current.id===sessionId)await rm(lockPath,{force:true});}catch{}};

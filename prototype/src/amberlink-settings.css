@@ -1,0 +1,13 @@
+.link-settings{max-width:58rem}.link-pair{padding:0 0 1rem;border-bottom:1px solid var(--line)}.link-invite{display:flex;flex-wrap:wrap;align-items:center;gap:1rem}.link-invite img{width:160px;height:160px;image-rendering:pixelated}.link-invite>div{flex:1 1 14rem;min-width:0}.link-invite input{width:100%}.link-pair h3{margin-bottom:.35rem}
+.link-settings fieldset{border:0;border-top:1px solid var(--line);padding:6px 0 12px;margin:16px 0;min-inline-size:0}
+.link-settings legend{padding:0 12px 0 0;font-weight:650}
+.link-settings fieldset>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:2px 18px}
+.link-settings fieldset .check-setting{min-height:42px;max-width:none;margin:0;padding:4px 0;align-items:center}
+.app .link-settings fieldset .check-setting>input[type=checkbox]{margin:0}
+.link-settings .check-setting>span{min-width:0;overflow-wrap:anywhere}
+.link-settings .link-pair-actions,.link-settings .link-permissions-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.link-settings .link-pair-actions{margin-top:12px}
+.link-settings .link-permissions-head{justify-content:space-between;margin-block:18px 12px}
+.link-permissions-head>div{flex:1 1 20rem}
+.link-permissions-head h3,.link-pair h3{margin-block:0 6px}
+.link-invite{margin-top:12px}

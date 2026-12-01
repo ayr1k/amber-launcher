@@ -1,3 +1,6 @@
+import {LinkGame,validLinkCommand} from './link-game1712.mjs';
+import {AmberLinkHost} from './amberlink-host.mjs';
+import {playSummary} from './play-summary1712.mjs';
 import {Transfers174} from './transfers174.mjs';
 import {copyServerAddress172} from './server-address172.mjs';
 import {importExternalBackup170} from './library-backup-import170.mjs';
@@ -560,12 +563,46 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
   const libraryPending170=new Set();
   const libraries170=new Libraries170(core.root,{edition:EDITION,active:id=>{const c=libraryRunners170.get(id),g=libraryGraphs170.get(id)?.graph,own=g&&scopes170.context.getStore()===g;return libraryPending170.has(id)||!own&&libraryRequests170.has(id)||!!g&&[...g.gameDirectories].some(key=>g.index.running.has(key))||!own&&!!g?.workflows.active||!!c&&(c.jobs.some(j=>j.state==='running')||[...c.processes.values()].some(p=>p.state==='running'));}});
 
+  const defaultJournal=new PlayJournal(baseCore174.root);
+  const pluginPlaySummary=async(query)=>playSummary(await defaultJournal.get(),await baseCore174.listInstances(),query);
+  const linkGame=new LinkGame(join(app.getPath('userData'),'amberlink-sessions'));
+  const liveGames=()=>[...baseCore174.processes.values()].filter(s=>s.state==='running'&&s.linkAdapter);
+  const selectedGame=()=>{const games=liveGames();if(games.length!==1)throw Error('Select a single supported running session');return games[0];};
+  const linkHost=new AmberLinkHost({
+   directory:process.platform==='win32'&&process.env.LOCALAPPDATA?join(process.env.LOCALAPPDATA,'AmberLink',EDITION):null,
+   preferences:join(app.getPath('userData'),'amberlink-grants.json'),
+   onRevoke:()=>linkGame.revoke(),
+   handlers:{
+    'game.target':async()=>{const g=selectedGame();const i=(await baseCore174.listInstances()).find(i=>i.id===g.instanceId);return {id:g.id,name:i?.name||g.instanceId};},
+    'map.read':(query,valid)=>linkGame.request(selectedGame(),'map',null,valid,query),
+    'game.command':{run:(input,valid)=>{const g=selectedGame();if(input.target!==g.id||!validLinkCommand(input.command))throw Error('Invalid game command');return linkGame.request(g,'command',input.command,valid);}},
+    'instances.read':async()=>(await baseCore174.listInstances()).map(({id,name,game,status})=>({id,name,game,status})),
+    'instances.launch':{run:async({id},valid)=>{const i=(await baseCore174.listInstances()).find(i=>i.id===id);if(!i||storageBusy||exitBusy||upgradeBusy)throw Error('Instance unavailable');const prefs=await settings.get();valid();await scopes170.run(null,()=>launchManaged(id,{accountId:prefs.defaultAccountId,username:'Player',memory:prefs.memory}));return {message:'已请求启动'};}},
+    'accounts.read':()=>accounts.list().accounts.map(({id,name})=>({id,name})),
+    'accounts.select':{run:async({id},valid)=>{if(!accounts.list().accounts.some(a=>a.id===id))throw Error('Account unavailable');const prefs=await settings.get();valid();await settings.save({...prefs,defaultAccountId:id});return {message:'已选择下次启动使用的账号'};}},
+    'room.target':async()=>{const r=rooms.current;if(!r||r.role!=='host'||!rooms.active)throw Error('No hosted room');const s=(await servers.list()).find(i=>i.id===r.serverId);if(!s||!s.run)throw Error('No server');return {id:r.serverId+'@'+r.invite.expires,name:s.name};},
+    'room.command':{run:async({target,command},valid)=>{const r=rooms.current;if(!r||r.role!=='host'||!rooms.active||target!==r.serverId+'@'+r.invite.expires||!validLinkCommand(command))throw Error('Invalid room command');valid();const result=await serverManagement140.consoleResult(r.serverId,command.slice(1));return {message:redact(result.text,accounts.secrets()).slice(-1800)};}},
+    'room.manage':{run:async(input,valid)=>{valid();if(input.operation==='join'&&typeof input.code==='string')await rooms.join(input.code);else if(input.operation==='host'&&typeof input.serverId==='string')await rooms.host(input.serverId);else if(input.operation==='leave'&&rooms.current&&input.target===rooms.current.invite.expires)await rooms.leave();else throw Error('Room changed');return {message:'房间操作已完成'};}},
+    'playtime.read':async(query)=>{const group=query.group||'date';const accountNames=group==='account'&&(await linkHost.state()).grants.includes('accounts.read')?new Map(accounts.list().accounts.map(a=>[a.id,a.name])):new Map();return playSummary(await defaultJournal.get(),await baseCore174.listInstances(),{group},Date.now(),accountNames);},
+    'room.read':async()=>{const {room}=await rooms.state();return {state:room?.state||'idle',role:room?.role||null,target:rooms.current?.invite.expires??null,servers:(await servers.list()).filter(s=>s.run?.state==='running').map(({id,name})=>({id,name}))};}
+   },
+   port:IS_AMBERE?47622:47621,
+   uninstall:{
+    confirm:async()=>{const en=getLocale()==='en-US';return (await dialog.showMessageBox(window,{type:'question',message:en?'Uninstall AmberLink for '+PRODUCT_NAME+'?':'卸载 '+PRODUCT_NAME+' 的 AmberLink 依赖？',detail:en?'This disconnects the phone and revokes all interfaces for this edition.':'手机连接将断开，此版本已开放的接口将全部撤回。',buttons:en?['Cancel','Uninstall']:['取消','卸载'],defaultId:0,cancelId:0})).response===1;},
+    run:file=>new Promise((ok,fail)=>{const child=spawn(file,['--confirmed'],{shell:false,stdio:'ignore'});child.once('error',fail);child.once('exit',code=>code===0?ok():fail(Error('Uninstall failed / 卸载失败')));})
+   }
+  });
+  baseCore174.linkArguments=async(item,id,meta,java)=>linkGame.args(item,await linkHost.installation()?linkHost.directory:null,id,meta,java);
+  await linkHost.restore().catch(e=>console.warn('AmberLink:',e.message));
+  handle('amber:link-settings',(action,key,enabled)=>linkHost.manage(action,key,enabled));
+  app.once('before-quit',()=>{linkHost.phone.close();linkHost.stop().catch(()=>{});});
   let pluginHost=null,pluginInit=null;
   const pluginSafe=process.argv.some(x=>['--no-plugins','--safe-mode'].includes(x));
   async function pluginService(){
    if(!pluginInit)pluginInit=(async()=>{
     const {PluginHost}=await import('./plugin-host.mjs');
     const host=new PluginHost({base,assets,owner:()=>window,services:{
+     playSummary:pluginPlaySummary,
      gameRoot:baseCore174.root,protectedLibraries:async()=>(await libraries170.list()).libraries.map(l=>l.path),redact:msg=>redact(msg,accounts.secrets()),
      libraries:async()=>[{id:'default',name:PRODUCT_NAME,kind:'managed'}],
      instances:async()=>(await baseCore174.listInstances()).slice(0,500).map(({id,name,game,status})=>({id,name,game,status})),
@@ -580,6 +617,7 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
    })();
    return pluginInit;
   }
+  baseContent174.onInstalled=(instanceId,files)=>{for(const file of files)if(file.type==='mod')pluginHost?.event('mod.installed',{instanceId,title:file.title,version:file.version,at:new Date().toISOString()});};
   baseCore174.onPluginSession=(type,record)=>pluginHost?.event(type,{instanceId:record.instanceId,
    sessionId:record.id,at:type==='game.start'?record.startedAt:record.finishedAt});
   handle('amber:plugins',async(action,id,value)=>(await pluginService()).manage(action,id,value));

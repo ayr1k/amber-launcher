@@ -1,0 +1,73 @@
+{
+  "id": "play-statistics",
+  "version": "1.0.0",
+  "name": "Play statistics",
+  "nameI18n": {
+    "zh-CN": "游玩统计"
+  },
+  "sdk": {
+    "min": 1,
+    "max": 1,
+    "minor": 1
+  },
+  "entry": "main.js",
+  "domains": [],
+  "permissions": [
+    "playtime.read"
+  ],
+  "extensions": [
+    {
+      "id": "open",
+      "point": "tool",
+      "title": "Play statistics",
+      "titleI18n": {
+        "zh-CN": "游玩统计"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "key": "group",
+      "type": "select",
+      "label": {
+        "en-US": "Group by",
+        "zh-CN": "统计维度"
+      },
+      "default": "date",
+      "options": [
+        {
+          "value": "date",
+          "label": {
+            "en-US": "Date",
+            "zh-CN": "日期"
+          }
+        },
+        {
+          "value": "account",
+          "label": {
+            "en-US": "Account",
+            "zh-CN": "账号"
+          }
+        },
+        {
+          "value": "instance",
+          "label": {
+            "en-US": "Instance",
+            "zh-CN": "实例"
+          }
+        }
+      ]
+    },
+    {
+      "key": "pagesize",
+      "type": "number",
+      "label": {
+        "en-US": "Rows per page",
+        "zh-CN": "每页行数"
+      },
+      "min": 1,
+      "max": 50,
+      "default": 10
+    }
+  ]
+}

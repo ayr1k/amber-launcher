@@ -7,6 +7,7 @@ import {PluginStore,atomic,optional} from './plugin-store.mjs';
 import {bounded,fromFile,fromFolder,check,sdk} from './plugin-kit/package.mjs';
 import {getLocale,t} from './localization.mjs';
 import {pluginLabel,pluginManagementError} from './plugin-messages.mjs';
+import {readSettings,validSetting} from './plugin-kit/settings.mjs';
 import {httpsText} from './plugin-network.mjs';
 
 const origin='amber-plugin://shell';
@@ -96,7 +97,7 @@ export class PluginHost{
   await this.spawn(id,pkg,row.grants);
  }
  event(name,value){
-  for(const r of this.runs.values())if(r.grants.includes('game.events')){try{r.win.webContents.send('plugin:event',{type:name,value});}catch(e){this.fail(r,e.message);}}
+  for(const r of this.runs.values())if(r.grants.includes(name==='mod.installed'?'mods.events':'game.events')){try{r.win.webContents.send('plugin:event',{type:name,value});}catch(e){this.fail(r,e.message);}}
  }
  async confirm(message,detail){
   const result=await dialog.showMessageBox(this.owner(),{type:'question',title:t('社区插件'),message,detail,
@@ -138,7 +139,16 @@ export class PluginHost{
     this.stop(key);await this.store.collect();this.log(key,'插件已校验并安装，启用时可选择权限。','message');
    }else{
     check(row,'Plugin missing');
-    if(action==='enable'){
+    if(action==='settings'){
+     const m=row.current.manifest,fields=m.settings||[],settings=value??{};
+     check(typeof settings==='object'&&!Array.isArray(settings)&&Object.keys(settings).every(k=>fields.some(f=>f.key===k)),'Invalid settings');
+     for(const f of fields)if(Object.hasOwn(settings,f.key)){
+      check(validSetting(f,settings[f.key]),'Invalid setting value');
+      if(f.type==='instance'&&settings[f.key])check(row.grants.includes('instances.read')&&(await this.services.instances()).some(i=>i.id===settings[f.key]),'INSTANCE_SCOPE');
+     }
+     await this.store.update(rows=>{rows[id].settings=settings;});
+     const r=this.runs.get(id);if(r)r.win.webContents.send('plugin:event',{type:'settings.changed',value:readSettings(m,settings,r.grants)});
+    }else if(action==='enable'){
      check(!this.runs.has(id),'Already enabled');const available=grantsOf(row.current.manifest);check(Array.isArray(value)&&value.every(p=>available.includes(p)),'Invalid grants');const grants=[...new Set(value)];
      await this.confirm(t('启用插件「{0}」',{0:pluginLabel(row.current.manifest,'name')}),[id,t('来源：{0}',{0:row.current.source}),t('默认受管实例库'),...grants].join('\n'));
      await this.store.update(rows=>{rows[id].grants=grants;rows[id].enabled=true;});
@@ -153,7 +163,7 @@ export class PluginHost{
      this.stop(id);await this.store.update(rows=>{rows[id].enabled=false;if(action==='revoke')rows[id].grants=[];});
     }else if(action==='rollback'){
      check(row.previous,'No previous revision');await this.store.load(row.previous);
-     await this.store.update(rows=>{rows[id]={current:row.previous,previous:row.current,grants:[],enabled:false};});this.stop(id);
+     await this.store.update(rows=>{rows[id]={...row,current:row.previous,previous:row.current,grants:[],enabled:false};});this.stop(id);
     }else if(action==='uninstall'){
      await this.confirm(t('卸载插件「{0}」',{0:pluginLabel(row.current.manifest,'name')}),t('删除此插件的安装包、历史版本和私有数据。'));
      this.stop(id);await this.store.update(rows=>{delete rows[id];});await this.store.collect();
@@ -186,13 +196,15 @@ export class PluginHost{
   const perform=async()=>{
    text(JSON.stringify(value),65536);text(method,64);
    const permission=method.startsWith('storage.')?'storage':method;
-   if(!['https','log'].includes(method))check(r.grants.includes(permission),'PERMISSION_DENIED');
+   if(!['https','log','settings.get'].includes(method))check(r.grants.includes(permission),'PERMISSION_DENIED');
    let result=null;const file=join(this.root,r.id+'.data.json');
    switch(method){
     case 'log':this.log(r.id,text(value,1000),'author');break;
+    case 'playtime.read':result=await this.services.playSummary(value||{});break;
     case 'libraries.read':result=await this.services.libraries();break;
     case 'instances.read':result=await this.services.instances();break;
     case 'tasks.read':result=await this.services.tasks();break;
+    case 'settings.get':result=readSettings(r.pkg.manifest,this.store.registry[r.id].settings||{},r.grants);break;
     case 'storage.get':result=await optional(file,null);break;
     case 'storage.set':await atomic(file,value,valid);break;
     case 'https':{

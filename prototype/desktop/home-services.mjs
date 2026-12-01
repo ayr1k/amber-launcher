@@ -11,10 +11,16 @@ export class PlayJournal {
  async get(){try{const d=JSON.parse(await readFile(await this.file(),'utf8'));if(d.schema!==1||!Array.isArray(d.sessions)||d.sessions.length>100000||typeof d.enabled!=='boolean'||d.sessions.some(s=>!s||typeof s.id!=='string'||typeof s.instanceId!=='string'||!Number.isFinite(Date.parse(s.startedAt))||!Array.isArray(s.segments)||s.segments.length>100000||s.segments.some(x=>!Array.isArray(x)||x.length!==2||!x.every(Number.isFinite)||x[1]<x[0]||x[1]-x[0]>366*86400000||Math.abs(x[0])>8.64e15||Math.abs(x[1])>8.64e15)))throw Error('Invalid play journal / 游玩记录无法读取');return d;}catch(e){if(e.code!=='ENOENT')throw e;return {schema:1,enabled:true,migrated:false,sessions:[]};}}
  change(fn){const task=this.queue.then(async()=>{const d=await this.get();await fn(d);await atomicJson(await this.file(),d);return d;});this.queue=task.catch(()=>{});return task;}
  migrate(history){return this.change(d=>{if(d.migrated)return;d.migrated=true;for(const h of history)if(!d.sessions.some(s=>s.id===h.runId))d.sessions.push({id:h.runId,instanceId:h.instanceId,startedAt:h.startedAt,state:'historical',segments:[],uncertain:true});});}
- enable(value){if(typeof value!=='boolean')throw Error('Invalid recording preference');return this.change(d=>{d.enabled=value;for(const s of d.sessions)if(s.state==='running'){s.state='interrupted';s.uncertain=true;delete s.lastSeen;}});}
- clear(){const task=this.queue.then(async()=>{let enabled=false;try{enabled=(await this.get()).enabled;}catch{}const d={schema:1,enabled,migrated:true,sessions:[]};await atomicJson(await this.file(),d);return d;});this.queue=task.catch(()=>{});return task;}
+ enable(value){if(typeof value!=='boolean')throw Error('Invalid recording preference');return this.change(d=>{this.lastObservation=null;d.enabled=value;for(const s of d.sessions)if(s.state==='running'){s.state='interrupted';s.uncertain=true;delete s.lastSeen;}});}
+ clear(){const task=this.queue.then(async()=>{let enabled=false;try{enabled=(await this.get()).enabled;}catch{}this.lastObservation=null;const d={schema:1,enabled,migrated:true,sessions:[]};await atomicJson(await this.file(),d);return d;});this.queue=task.catch(()=>{});return task;}
  // Only intervals observed at both ends are counted. Sleep, closed-launcher and clock gaps remain unknown.
  observe(processes){return this.change(d=>{if(!d.enabled)return;const now=this.now(),seen=new Set();
+  if(!this.suspended&&this.lastObservation!=null&&now>this.lastObservation&&now-this.lastObservation<=90000){
+   const ranges=d.recordedRanges||=[],last=ranges.at(-1);
+   if(last?.[1]===this.lastObservation)last[1]=now;else ranges.push([this.lastObservation,now]);
+   d.recordedRanges=ranges.slice(-10000);
+  }
+  this.lastObservation=this.suspended?null:now;
   for(const p of processes){if(!p.instanceId||!p.id||!Number.isFinite(Date.parse(p.startedAt)))continue;const key=p.instanceId+':'+p.startedAt;seen.add(key);
    let s=d.sessions.find(s=>s.instanceId===p.instanceId&&s.startedAt===p.startedAt);
    if(!s){if(p.state!=='running')continue;s={id:p.id,accountId:typeof p.accountId==='string'?p.accountId:null,instanceId:p.instanceId,startedAt:p.startedAt,state:'running',segments:[],uncertain:now-Date.parse(p.startedAt)>90000};d.sessions.push(s);}
@@ -26,7 +32,7 @@ export class PlayJournal {
   }
   for(const s of d.sessions)if(s.state==='running'&&!seen.has(s.instanceId+':'+s.startedAt)){s.state='interrupted';s.uncertain=true;delete s.lastSeen;}
  });}
- suspend(){this.suspended=true;return this.change(d=>{for(const s of d.sessions)if(s.state==='running'){delete s.lastSeen;s.uncertain=true;}});}
+ suspend(){this.lastObservation=null;this.suspended=true;return this.change(d=>{for(const s of d.sessions)if(s.state==='running'){delete s.lastSeen;s.uncertain=true;}});}
  recover(){return this.change(d=>{for(const s of d.sessions)if(s.state==='running'){delete s.lastSeen;s.uncertain=true;}});}
  resume(){this.suspended=false;}
 }

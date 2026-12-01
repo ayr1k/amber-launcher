@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 const { contextBridge, ipcRenderer } = require('electron');
 function libraryApi170(scope){const invoke=(channel,...args)=>ipcRenderer.invoke(channel,...(scope?[{__libraryScope170:scope}]:[]),...args);return Object.freeze({
+  amberLink:(action,key,enabled)=>ipcRenderer.invoke('amber:link-settings',action,key,enabled),
   plugins:(action,id,value)=>ipcRenderer.invoke('amber:plugins',action,id,value),
   libraries170:(action,id,input)=>invoke('amber:libraries170',action,id,input),
   onPrelaunchActivity: callback => {

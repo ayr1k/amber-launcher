@@ -23,9 +23,10 @@
   const group=listeners.get(event);group.add(fn);return ()=>group.delete(fn);
  }
  const api={
-  version:1,assetText:path=>request('asset.text',path),has:name=>capabilities.includes(name),on,
+  version:1,minorVersion:1,playtime:(query={})=>request('playtime.read',query),assetText:path=>request('asset.text',path),has:name=>capabilities.includes(name),on,
   commands:{register:(id,fn)=>{if(typeof fn!=='function'||commands.has(id))throw Error('Invalid command');commands.set(id,fn);}},
   libraries:()=>request('libraries.read'),instances:()=>request('instances.read'),tasks:()=>request('tasks.read'),
+  settings:{get:()=>request('settings.get')},
   launch:id=>request('instances.launch',id),notify:text=>request('notify',text),
   storage:{get:()=>request('storage.get'),set:data=>request('storage.set',data)},
   files:{readText:()=>request('files.read'),saveText:text=>request('files.write',text)},
