@@ -49,11 +49,16 @@ for(const name of ['AMBER','AmberE']){
    await main.waitForFunction(()=>!document.querySelector('.link-permissions-head button')?.disabled);
    await main.screenshot({path:join(out,name+'-'+language+'-'+width+'x'+height+'-revoked.png'),animations:'disabled'});
   }
-  await unlink(join(dir,'install.id'));await main.getByRole('button',{name:'Install desktop companion'}).waitFor({timeout:12000}); await main.screenshot({path:join(out,name+'-uninstalled-en-US.png')});
+  await unlink(join(dir,'install.id'));await main.getByRole('button',{name:'Choose downloaded candidate EXE'}).waitFor({timeout:12000});
+  assert.equal(await main.getByRole('button',{name:'Install desktop companion',exact:true}).count(),0);
+  assert.match(await main.evaluate(async()=>{try{await window.amberDesktop.amberLink('install');return 'unexpected success';}catch(e){return e.message;}}),/Official download pending/);
+  await main.getByText('The official download is not open yet.',{exact:false}).waitFor();
+  await main.screenshot({path:join(out,name+'-uninstalled-en-US.png')});
   const bad=join(profile,'bad.exe');await writeFile(bad,'Invalid candidate');
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},bad);
   await main.getByRole('button',{name:'Choose downloaded candidate EXE'}).click();
   await main.getByRole('alert').filter({hasText:'Candidate installer mismatch'}).waitFor();
+  assert.doesNotMatch(await main.getByRole('alert').innerText(),/remote method|IPC|amber:|\[AMBER/i);
   await main.screenshot({path:join(out,name+'-en-US-1200x800-invalid-exe.png')});
   const kit=resolve('releases',version,name,'win-unpacked/resources/app/desktop/plugin-kit'),pkg=join(profile,'stats.amberplugin');execFileSync(process.execPath,[join(kit,'package.mjs'),'pack',join(kit,'examples/playtime'),pkg]);
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});dialog.showMessageBox=async()=>({response:1});},pkg);

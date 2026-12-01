@@ -6,6 +6,15 @@ import {CheckSetting} from './SettingRow';
 import {ControlButton} from './ControlButton.mjs';
 import {getLocale} from '../desktop/localization.mjs';
 const copy=(zh,en)=>getLocale()==='zh-CN'?zh:en;
+function linkError(error,action){
+ const msg=String(error?.message||'');
+ if(/Candidate installer|Candidate size changed/i.test(msg))return copy('安装包与此候选版不匹配。请重新选择本轮验收的 AmberLink EXE。','Candidate installer mismatch. Choose the AmberLink EXE supplied for this build.');
+ if(msg.includes('Installer exited 2'))return copy('无法验证当前启动器的安装位置。请修复此版本后重试。','This launcher installation could not be verified. Repair this edition and try again.');
+ if(msg.includes('Official download pending'))return copy('正式下载尚未开放。请选择已下载的候选 EXE。','The official download is not open yet. Choose the downloaded candidate EXE.');
+ if(action==='install'||action==='local-candidate')return copy('安装未完成。请检查安装包和磁盘空间后重试。','Installation did not finish. Check the installer and available disk space, then retry.');
+ if(action==='state')return copy('暂时无法读取连接状态。请重新打开 AmberLink 设置。','Connection status is unavailable. Reopen AmberLink settings.');
+ return copy('操作未完成。请检查电脑端适配和连接状态后重试。','The action did not finish. Check the desktop companion and connection, then retry.');
+}
 const downloadPage='https://amber.ayuki-ayr1k.com/#/amberlink';
 function qrImage(value){const code=qrcode(0,'M');code.addData(value);code.make();return code.createDataURL(5,20);}
 const captions={
@@ -26,11 +35,11 @@ export function useAmberLink(){
  const [state,setState]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{
   let live=true,seq=0;
-  const refresh=async()=>{const n=++seq;try{const s=await window.amberDesktop.amberLink('state');if(live&&n===seq)setState(s);}catch(e){if(live)setError(e.message);}};
+  const refresh=async()=>{const n=++seq;try{const s=await window.amberDesktop.amberLink('state');if(live&&n===seq)setState(s);}catch(e){if(live&&n===seq)setError(linkError(e,'state'));}};
   refresh();window.addEventListener('focus',refresh);const timer=setInterval(refresh,busy?500:3000);
   return()=>{live=false;clearInterval(timer);window.removeEventListener('focus',refresh);};
  },[busy]);
- async function act(...args){setBusy(true);setError('');try{setState(await window.amberDesktop.amberLink(...args));}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function act(...args){setBusy(true);setError('');try{setState(await window.amberDesktop.amberLink(...args));}catch(e){setError(linkError(e,args[0]));}finally{setBusy(false);}}
  return {state,busy,error,act};
 }
 export function AmberLinkSettings({controller:{state,busy,error,act}}){
@@ -48,7 +57,8 @@ export function AmberLinkSettings({controller:{state,busy,error,act}}){
  if(!state?.installed)return <section className="settings-group link-settings"><h2>AmberLink</h2>
  <section className="link-pair"><h3>{copy('电脑端适配','Desktop companion')}</h3>
  <p role="status">{!state?copy('正在检测…','Checking…'):downloading?copy('正在下载并校验','Downloading and verifying')+' · '+state.percent+'%':installing?copy('正在安装…','Installing…'):copy('尚未安装。选择此版本的启动器后即可配对手机。','Not installed. Set up this launcher edition to pair your phone.')}</p>
- <div className="inline-actions"><ControlButton className="button" disabled={!state?.windows||busy||downloading||installing} onClick={()=>act('install')}>{copy('安装电脑端适配','Install desktop companion')}</ControlButton>{state?.candidate&&state?.windows&&<ControlButton className="button secondary" disabled={busy||downloading||installing} onClick={()=>act('local-candidate')}>{copy('选择已下载的候选 EXE','Choose downloaded candidate EXE')}</ControlButton>}</div>
+ {state?.candidate&&<p>{copy('正式下载尚未开放。请从本轮验收包中选择 AmberLink 安装程序。','The official download is not open yet. Select the AmberLink installer supplied for this candidate.')}</p>}
+ {state&&<div className="inline-actions"><ControlButton className="button" disabled={!state.windows||busy||downloading||installing} onClick={()=>act(state.candidate?'local-candidate':'install')}>{state.candidate?copy('选择已下载的候选 EXE','Choose downloaded candidate EXE'):copy('安装电脑端适配','Install desktop companion')}</ControlButton></div>}
  {error&&<p role="alert">{error}</p>}</section>{mobile}</section>;
  return <section className="settings-group link-settings"><h2>AmberLink</h2>
  <section className="link-pair"><h3>{copy('手机配对','Phone pairing')}</h3><p role="status">{phone.online?copy('手机已连接','Phone connected'):phone.paired?copy('已记住手机，等待重连','Paired · waiting for phone'):copy('尚未配对手机','No paired phone')}</p>

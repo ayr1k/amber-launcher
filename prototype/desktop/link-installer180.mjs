@@ -43,7 +43,7 @@ export async function getLinkInstaller(dir,progress,fetcher=fetch){
  if(bytes!==exe.size||'sha256:'+hash.digest('hex')!==exe.digest)throw Error('安装包校验失败 / Installer checksum mismatch');
  return path;
 }
-const candidate={size:161770512,sha256:'f312c9c443ac4c00cf3ddda918277cd349d9fb82bc167e2faae3ce56c2dc4e15'};
+const candidate={size:161770512,sha256:'81c3ae82b59c3f8e16f3034caa7c502c35226ee433d9eb48c63c0007ff82f2dd'};
 export async function copyCandidate(file,dir,progress){
  const input=await open(file,'r');
  try{
