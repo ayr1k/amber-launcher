@@ -10,6 +10,9 @@ const version=JSON.parse(await readFile('package.json')).version;
 for(const name of ['AMBER','AmberE']){
  const profile=await mkdtemp(join(out,name+'-')),root=join(profile,'local'),dir=join(root,'AmberLink',name.toLowerCase());
  await mkdir(dir,{recursive:true});const library=join(profile,'game');await mkdir(library);
+ const instanceId=randomUUID(),instanceDir=join(library,'instances',instanceId);
+ await mkdir(instanceDir,{recursive:true});
+ await writeFile(join(instanceDir,'instance.json'),JSON.stringify({schema:1,id:instanceId,name:'SDK 2 RC',game:'1.21.1',loader:'fabric',loaderVersion:'0.16.14',status:'installed',icon:'grass',createdAt:new Date().toISOString()}));
  await writeFile(join(profile,'storage.json'),JSON.stringify({schema:1,path:library,onboarded:true}));
  const env={...process.env,AMBER_SMOKE_ROOT:profile,LOCALAPPDATA:root};delete env.ELECTRON_RUN_AS_NODE;
  const app=await _electron.launch({executablePath:resolve('releases',version,name,'win-unpacked',name+'.exe'),args:['--qa-ui'],env,chromiumSandbox:true});
@@ -58,6 +61,20 @@ for(const name of ['AMBER','AmberE']){
   let guest;for(let i=0;i<80&&!guest;i++){guest=app.windows().find(w=>w.url().startsWith('amber-plugin:'));if(!guest)await new Promise(r=>setTimeout(r,100));}
   await guest.getByRole('figure').waitFor();await guest.getByRole('searchbox').fill('not-a-date');assert.equal(await guest.locator('table tr').count(),1);
   await api('settings','play-statistics',{group:'account',pagesize:5});await guest.getByRole('figure').waitFor();await api('restrict','play-statistics',[]);await guest.getByText('Playtime access is turned off.').waitFor();assert.equal(await guest.locator('svg').count(),0);
-  console.log(name,'LINK_UI_AND_SDK11_OK');
+  const catalog=join(profile,'community.amberplugin');
+  execFileSync(process.execPath,[join(kit,'package.mjs'),'pack',join(kit,'examples/community-catalog'),catalog]);
+  await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},catalog);
+  await api('import');await api('enable','community-catalog',['content.provide']);
+  await main.waitForFunction(async()=>!!(await window.amberDesktop.plugins('extensions')).sources.length);
+  await main.bringToFront();await main.getByRole('button',{name:'Downloads',exact:true}).first().click();
+  const entry=main.getByRole('button',{name:'Sodium',exact:true}).first();await entry.waitFor();
+  await main.screenshot({path:join(out,name+'-catalog-1200x800.png')});
+  await entry.click();
+  const confirm=main.getByRole('button',{name:/install selected content|install selected.*dependenc/i}).first();
+  await confirm.waitFor({timeout:90000});await confirm.click();
+  await main.waitForFunction(async id=>(await window.amberDesktop.contentList(id)).some(row=>row.projectId==='AANobbMI'&&row.enabled),instanceId,{timeout:120000});
+  await main.getByRole('button',{name:'Tasks',exact:true}).first().click();await main.screenshot({path:join(out,name+'-catalog-task-1200x800.png')});
+  await api('restrict','community-catalog',[]);assert.equal((await api('extensions')).sources.length,0);
+  console.log(name,'LINK_UI_SDK11_AND_SDK20_CATALOG_INSTALL_OK');
  }finally{await app.evaluate(({app})=>{setImmediate(()=>app.exit(0));return true;}).catch(()=>{});await app.close().catch(()=>{});}
 }
