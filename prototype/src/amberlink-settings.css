@@ -5,3 +5,9 @@
 .link-settings fieldset .check-setting{min-height:42px;max-width:none;margin:0;padding:4px 0;align-items:center}
 .app .link-settings fieldset .check-setting>input[type=checkbox]{margin:0}
 .link-settings .check-setting>span{min-width:0;overflow-wrap:anywhere}
+.link-settings .link-pair-actions,.link-settings .link-permissions-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.link-settings .link-pair-actions{margin-top:12px}
+.link-settings .link-permissions-head{justify-content:space-between;margin-block:18px 12px}
+.link-permissions-head>div{flex:1 1 20rem}
+.link-permissions-head h3,.link-pair h3{margin-block:0 6px}
+.link-invite{margin-top:12px}

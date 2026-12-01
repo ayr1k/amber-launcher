@@ -17,7 +17,9 @@ test('installed edition, individual grants, revocation, uninstall and reinstall'
  assert.deepEqual((await h.state()).grants,[]);await h.manage('grant','instances',true);
  const {port,token}=JSON.parse(await readFile(join(dir,'session.json'))),request=(key,auth)=>fetch('http://127.0.0.1:'+port+'/'+key,{headers:{Authorization:'Bearer '+auth}});
  assert.equal((await request('instances','invalid')).status,403);assert.deepEqual(await (await request('instances',token)).json(),['A']);assert.equal((await request('rooms',token)).status,403);
- await h.manage('grant','rooms',true);await h.manage('grant','instances',false);assert.equal((await request('instances',token)).status,403);
+ assert.deepEqual((await h.manage('grant-all')).grants,['instances','rooms']);
+ assert.deepEqual(await (await request('rooms',token)).json(),['B']);
+ await h.manage('grant','instances',false);assert.equal((await request('instances',token)).status,403);
  await h.manage('uninstall');assert.deepEqual((await h.state()).grants,['rooms']);confirmed=true;await h.manage('uninstall');assert.equal((await h.state()).installed,false);
  await writeFile(marker,randomUUID());assert.deepEqual((await h.state()).grants,[]);
 });

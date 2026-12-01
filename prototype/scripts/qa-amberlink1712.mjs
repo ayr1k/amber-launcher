@@ -2,7 +2,7 @@
 import {_electron} from 'playwright-core';
 import {join,resolve} from 'node:path';
 import {mkdtemp,mkdir,writeFile,unlink,readFile} from 'node:fs/promises';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 const out=resolve('review174/link1712');await mkdir(out,{recursive:true});
@@ -19,15 +19,28 @@ for(const name of ['AMBER','AmberE']){
   assert.equal((await main.evaluate(()=>window.amberDesktop.amberLink('state'))).installed,false);
   for(const f of ['Uninstall.exe','AmberLink.exe'])await writeFile(join(dir,f),'marker fixture');
   await writeFile(join(dir,'install.id'),randomUUID());
+  await writeFile(join(dir,'phone.key'),randomBytes(32));
   for(const [language,width,height] of [['zh-CN',860,760],['en-US',1200,800]]){
    const zh=language==='zh-CN';await app.evaluate(({BrowserWindow},[w,h])=>{const window=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith('amber://app/'));window.unmaximize();window.setContentSize(w,h);},[width,height]);
    await main.evaluate(async language=>{const api=window.amberDesktop;await api.saveSettings({...await api.settings(),language,theme:'dark'});},language);await main.reload();
    await main.getByRole('button',{name:zh?'设置':'Settings',exact:true}).first().click();const menu=main.locator('.settings-nav');await menu.getByRole('button',{name:'AmberLink',exact:true}).click();
    const label=zh?'查看实例':'View instances',box=main.getByRole('checkbox',{name:label,exact:true});
-   await box.waitFor();await main.getByText(label,{exact:true}).click();await main.waitForFunction(async()=> (await window.amberDesktop.amberLink('state')).grants.includes('instances.read'));
+   const all=main.getByRole('button',{name:zh?'开启全部权限':'Enable all permissions',exact:true});
+   await box.waitFor();await all.click();
+   await main.waitForFunction(async()=>{
+    const {grants,capabilities}=await window.amberDesktop.amberLink('state');
+    return capabilities.length>0&&capabilities.every(k=>grants.includes(k));
+   });
+   assert.equal(await all.isDisabled(),true);
+   assert.equal(await main.locator('.link-settings input[type=checkbox]:not(:checked)').count(),0);
+   const pairActions=await main.locator('.link-pair-actions button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+   assert.equal(pairActions.length,2);
+   assert.ok(pairActions[1].left-pairActions[0].right>=10||pairActions[1].top-pairActions[0].bottom>=10);
    const geometry=await box.evaluate(n=>{const a=n.getBoundingClientRect(),b=n.closest('label').querySelector('.check-title').getBoundingClientRect();return {delta:a.top+a.height/2-b.top-b.height/2,gap:b.left-a.right};});assert.ok(Math.abs(geometry.delta)<1&&geometry.gap>=6,JSON.stringify(geometry));
-   await main.screenshot({path:join(out,name+'-'+language+'.png'),animations:'disabled'});await main.getByText(label,{exact:true}).click();
+   await main.getByText(label,{exact:true}).click();
    await main.waitForFunction(async()=>!(await window.amberDesktop.amberLink('state')).grants.includes('instances.read'));
+   await all.waitFor();assert.equal(await all.isEnabled(),true);
+   await main.screenshot({path:join(out,name+'-'+language+'.png'),animations:'disabled'});
   }
   await unlink(join(dir,'install.id'));await main.locator('.settings-nav').getByRole('button',{name:'AmberLink',exact:true}).waitFor({state:'detached',timeout:12000});
   const kit=resolve('releases',version,name,'win-unpacked/resources/app/desktop/plugin-kit'),pkg=join(profile,'stats.amberplugin');execFileSync(process.execPath,[join(kit,'package.mjs'),'pack',join(kit,'examples/playtime'),pkg]);

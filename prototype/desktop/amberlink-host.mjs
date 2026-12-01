@@ -35,11 +35,14 @@ export class AmberLinkHost {
    const id=await this.installation(),state=await this.state();
    if(action==='state')return state;
    if(!id)throw Error('AmberLink is not installed / 未安装 AmberLink');
-   if(action==='grant'){
-    if(!Object.hasOwn(this.handlers,key)||typeof enabled!=='boolean')throw Error('Invalid capability');
-    const grants=new Set(state.grants);if(enabled)grants.add(key);else grants.delete(key);
+   if(action==='grant'||action==='grant-all'){
+    const grants=new Set(action==='grant-all'?state.capabilities:state.grants);
+    if(action==='grant'){
+     if(!Object.hasOwn(this.handlers,key)||typeof enabled!=='boolean')throw Error('Invalid capability');
+     if(enabled)grants.add(key);else grants.delete(key);
+    }
     await atomic(this.preferences,{id,grants:[...grants]});
-    this.epoch++;if(!enabled)await this.onRevoke?.();
+    this.epoch++;if(action==='grant'&&!enabled)await this.onRevoke?.();
     if(grants.size)await this.start(id);else await this.stop();
    }else if(action==='pairing'){
     await this.phone.invite(id);
