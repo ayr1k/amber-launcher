@@ -2,6 +2,7 @@ import {IndexedModStatus170} from './LibraryStatus170';
 import {useLibraryApi170} from './LibraryContext170';
 import {ListDensity,useListDensity} from './ListDensity154';
 import {useCatalogHeight} from './useCatalogHeight133.mjs';
+import {PluginExtensions} from './PluginExtensions180';
 import {CatalogFilters,CatalogResults,CatalogSource,CatalogVersionPicker} from './ContentCatalog';
 import {DependencyGraph} from './DependencyGraph';
 import {ControlButton} from './ControlButton.mjs';
@@ -89,6 +90,7 @@ export function ContentStore({ instance, onCreated, onCreate, onLaunch, onTasks,
   const blocked = busy || !!pending || !!globalJob || playing || job?.state === 'running';
   const localRows = local.filter((f) => (localType === 'all' || f.type === localType) && (localState === 'all' || localState === 'enabled' && f.enabled && !f.missing || localState === 'disabled' && !f.enabled && !f.missing || localState === 'missing' && f.missing) && (f.title + ' ' + f.relative + ' ' + (f.version || '')).toLowerCase().includes(localQuery.toLowerCase()));
   const search = (next = 0) => act(async (valid) => {const request = ++searchGeneration.current;setSearching(true);try {const d = await api.contentSearch(instance.id, { provider, query, type, category, sort, offset: next });if (valid() && request === searchGeneration.current) {scrollPosition.current = 0;setResults(d);setOffset(next);setProject(null);setPlan(null);}} finally {if (request === searchGeneration.current) setSearching(false);}});
+  const openVersions=p=>act(async(valid)=>{const v=await api.contentVersions(instance.id,p.id);if(valid()){setProject(p);setVersions(v);setOptional([]);setChoices([]);setExcluded([]);setRequired([]);setVersion(v[0]?.id||'');setPlan(null);}});
   function back() {generation.current++;setProject(null);setPlan(null);setError('');}
   async function install() {await act(async () => {const j = await (type === 'modpack' ? api.packInstall : api.contentInstall)(instance.id, plan.id);setJob(j);setInstalledJob(j.id);setPlan(null);});}
   return <section className={'content-store '+(tab==='browse'?'catalog-fit133':'')} ref={el=>{storeRoot.current=el;catalogRef.current=el;}}>
@@ -103,7 +105,8 @@ export function ContentStore({ instance, onCreated, onCreate, onLaunch, onTasks,
  {categoryError && <p role="status">{translateMessage(categoryError)}<ControlButton className="text-button" onClick={loadCategories}>{translateText("重新读取分类")}</ControlButton></p>}<p className="native-note">{type === 'modpack' ? translateText("按 Minecraft 版本查找整合包。加载器不同也可以创建独立实例安装。") : translateText("已按 Minecraft 版本筛选；模组同时匹配加载器，优先推荐正式发布。")}</p>
  {type === 'mod' && instance.loader === 'vanilla' && <p className="content-feedback">{translateText("原版实例无法直接加载模组。请先在实例设置中安装 Fabric、Forge 等加载器；资源包可直接使用。")}</p>}
  </>}{results && <><div className="content-context"><p>{pluralText(results.total,"{0} 个项目（单数）","{0} 个项目")} · {translateText("第 {0} 页",{0:Math.floor(offset/20)+1})}</p><ControlButton className="text-button" disabled={blocked} onClick={() => act(async () => {const j = await api.importWorld(instance.id);if (j) setJob(j);})}>{translateText("导入本地地图 ZIP")}</ControlButton></div>
- <CatalogResults results={results} local={local} busy={busy||searching} onProject={id=>act(()=>api.openProject(id))} onVersions={p=>act(async(valid)=>{const v=await api.contentVersions(instance.id,p.id);if(valid()){setProject(p);setVersions(v);setOptional([]);setChoices([]);setExcluded([]);setRequired([]);setVersion(v[0]?.id||'');setPlan(null);}})}/>
+ {type==='mod'&&<PluginExtensions onProject={openVersions}/>}
+ <CatalogResults results={results} local={local} busy={busy||searching} onProject={id=>act(()=>api.openProject(id))} onVersions={openVersions}/>
  {!results.hits.length && <div className="empty"><h3>{translateText("没有匹配的兼容内容")}</h3><p>{translateText("试试英文项目名、缩短关键词或清除分类，兼容条件仍会保留。")}</p></div>}
  <div className="inline-actions"><ControlButton className="text-button" disabled={busy || searching || offset === 0} onClick={() => search(Math.max(0, offset - 20))}>{translateText("上一页")}</ControlButton><ControlButton className="text-button" disabled={busy || searching || offset + 20 >= results.total} onClick={() => search(offset + 20)}>{translateText("下一页")}</ControlButton></div></>}
  </div><div className="project-detail">{project && <section className="native-section"><ControlButton className="text-button" onClick={back}>{translateText("← 返回搜索结果")}</ControlButton><h2>{project.title} <ControlButton className="text-button" onClick={() => act(() => api.openProject(project.id))}>{project.id?.startsWith('cf-')?'CurseForge':'Modrinth'} ↗</ControlButton></h2>{versions.length ? <><CatalogVersionPicker versions={versions} value={version} onChange={v=>{setOptional([]);setChoices([]);setExcluded([]);setRequired([]);setVersion(v);setPlan(null);}}/><ControlButton className="text-button" disabled={checking || busy} onClick={() => setPreviewRetry((n) => n + 1)}>{translateText("重新检查依赖")}</ControlButton>{checking && <p role="status">{translateText("正在自动检查兼容性与必需依赖…")}</p>}</> : <p>{translateText("没有兼容此实例的客户端版本。")}</p>}</section>}

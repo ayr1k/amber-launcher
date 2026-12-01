@@ -23,7 +23,7 @@
   const group=listeners.get(event);group.add(fn);return ()=>group.delete(fn);
  }
  const api={
-  version:1,minorVersion:1,playtime:(query={})=>request('playtime.read',query),assetText:path=>request('asset.text',path),has:name=>capabilities.includes(name),on,
+  version:/*SDK_MAJOR*/1,minorVersion:1,playtime:(query={})=>request('playtime.read',query),assetText:path=>request('asset.text',path),has:name=>capabilities.includes(name),on,
   commands:{register:(id,fn)=>{if(typeof fn!=='function'||commands.has(id))throw Error('Invalid command');commands.set(id,fn);}},
   libraries:()=>request('libraries.read'),instances:()=>request('instances.read'),tasks:()=>request('tasks.read'),
   settings:{get:()=>request('settings.get')},
@@ -32,6 +32,13 @@
   files:{readText:()=>request('files.read'),saveText:text=>request('files.write',text)},
   https:url=>request('https',url),render:tree=>request('render',tree),log:text=>request('log',text)
  };
+ if(api.version===2){
+  api.minorVersion=0;
+  api.assets={read:(offset,length)=>request('assets.read',{offset,length})};
+  api.background={start:title=>request('tasks.start',title),update:(id,percent)=>request('tasks.update',{id,percent}),finish:id=>request('tasks.finish',id)};
+  api.plugins={send:(target,body)=>request('plugins.message',{target,body})};
+  api.content={publish:(extension,entries)=>request('content.provide',{extension,entries})};
+ }
  Object.defineProperty(globalThis,'amber',{value:Object.freeze(api)});
  return async function dispatch(message){
   if(message.type==='permissions'){capabilities=message.value;}

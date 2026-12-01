@@ -1,0 +1,27 @@
+{
+  "id": "community-catalog",
+  "name": "Performance catalogue",
+  "nameI18n": {
+    "zh-CN": "性能模组目录"
+  },
+  "version": "1.0.0",
+  "sdk": {
+    "min": 2,
+    "max": 2
+  },
+  "entry": "main.js",
+  "permissions": [
+    "content.provide"
+  ],
+  "domains": [],
+  "extensions": [
+    {
+      "id": "performance",
+      "point": "content",
+      "title": "Performance catalogue",
+      "titleI18n": {
+        "zh-CN": "性能模组目录"
+      }
+    }
+  ]
+}

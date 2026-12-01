@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-import {mkdir,readFile,writeFile,rename,unlink} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,rename,unlink,lstat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import {validate,fromFile,check} from './plugin-kit/package.mjs';
+import {isBulkFile,verifyBulk,packBulk,inspectBulk} from './plugin-kit/bulk.mjs';
 export async function atomic(path,data,guard=()=>{}){
  const tmp=path+'.'+randomUUID()+'.tmp';
  try{await writeFile(tmp,JSON.stringify(data),{flag:'wx',mode:0o600});guard();await rename(tmp,path);}
@@ -28,21 +29,36 @@ export class PluginStore{
    const result=await fn(copy);await atomic(join(this.root,'installed.json'),copy);this.registry=copy;return result;
   });this.queue=task.catch(()=>{});return task;
  }
- async install(pkg,source,folder=false,expected=null){
+ async installPath(source,folder,expected,signal){
+  const tmp=join(this.root,randomUUID()+'.incoming'),packed=tmp+'.pkg';
+  try{
+   let path=source;
+   if(folder){const has=await lstat(join(source,'bulk.bin')).then(()=>true,e=>{if(e.code==='ENOENT')return false;throw e;});
+    if(!has){const {fromFolder}=await import('./plugin-kit/package.mjs');return this.install(await fromFolder(source),source,true,expected);}
+    await packBulk(source,packed);path=packed;
+   }
+   if(!await isBulkFile(path))return this.install(await fromFile(path),source,folder,expected);
+   const info=await verifyBulk(path,tmp,signal);signal?.throwIfAborted();
+   return await this.install(info.pkg,source,folder,expected,{...info,tmp,signal});
+  }finally{await Promise.all([tmp,packed].map(f=>unlink(f).catch(e=>{if(e.code!=='ENOENT')throw e;})));}
+ }
+ async install(pkg,source,folder=false,expected=null,bulk=null){
   validate(pkg);const {id}=pkg.manifest;
   check(!expected||id===expected,'Plugin ID changed');
-  const digest=createHash('sha256').update(JSON.stringify(pkg)).digest('hex');
+  const digest=bulk?.digest||createHash('sha256').update(JSON.stringify(pkg)).digest('hex');
   return this.update(async rows=>{
    const old=rows[id];
    check(expected?!!old:!old,expected?'Plugin missing':'Already installed; choose Replace');
    check(old||Object.keys(rows).length<32,'Plugin limit exceeded');
    const item={digest,source,folder,manifest:pkg.manifest};
-   await atomic(join(this.root,digest+'.amberplugin'),pkg);
+   if(bulk){bulk.signal?.throwIfAborted();item.header=bulk.signature;await rename(bulk.tmp,join(this.root,digest+'.amberplugin'));}
+   else await atomic(join(this.root,digest+'.amberplugin'),pkg);
    rows[id]={current:item,previous:old?.current??null,enabled:false,grants:[],settings:old?.settings||{}};return id;
   });
  }
  async load(item){
   check(/^[a-f0-9]{64}$/.test(item.digest),'Invalid revision');
+  if(item.header)return (await inspectBulk(join(this.root,item.digest+'.amberplugin'),item.header)).meta.shell;
   const pkg=await fromFile(join(this.root,item.digest+'.amberplugin'));
   check(createHash('sha256').update(JSON.stringify(pkg)).digest('hex')===item.digest,'Changed package');
   return pkg;

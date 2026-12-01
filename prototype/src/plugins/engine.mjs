@@ -2,7 +2,7 @@
 import variant from '@jitl/quickjs-singlefile-browser-release-sync';
 import {newQuickJSWASMModuleFromVariant} from 'quickjs-emscripten-core';
 
-export async function createEngine(bootstrap,entry,grants,send,fault){
+export async function createEngine(bootstrap,entry,grants,send,fault,version=1){
  const module=await newQuickJSWASMModuleFromVariant(variant);
  const runtime=module.newRuntime();
  runtime.setMemoryLimit(16*1024*1024);
@@ -29,7 +29,7 @@ export async function createEngine(bootstrap,entry,grants,send,fault){
  vm.setProp(vm.global,'__send',bridge);bridge.dispose();
  function evaluate(code,file){return take(vm.evalCode(code,file,{type:'global'}));}
  deadline=performance.now()+500;
- const dispatch=evaluate(bootstrap,'sdk.js');
+ const dispatch=evaluate(bootstrap.replace('/*SDK_MAJOR*/1',String(version)),'sdk.js');
  // Capture JSON.parse and a rejection observer before loading guest code.
  const receive=evaluate('(function(parse,then){return (dispatch,json)=>then.call(dispatch(parse(json)),undefined,e=>__fault(String(e).slice(0,300)))})(JSON.parse,Promise.prototype.then)','dispatch.js');
  const failure=vm.newFunction('fault',err=>fault(vm.getString(err).slice(0,300)));

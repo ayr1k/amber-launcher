@@ -8,9 +8,9 @@ type Tag = 'main'|'section'|'article'|'div'|'nav'|'header'|'footer'|'h1'|'h2'|'h
 type ChartNode = {tag:'chart';kind:'line'|'bar';title:string;points:{label:string;value:number|null}[]};
 type TableNode = {tag:'dataTable';columns:string[];rows:(string|number)[][];pageSize?:number};
 type ElementNode = ChartNode|TableNode|{tag:Tag; text?:string; children?:(ElementNode|string|number)[]; style?:Record<string,string>; action?:string; value?:number|string; max?:number; placeholder?:string; asset?:string; alt?:string};
-declare const amber:{
- readonly version:1;
- readonly minorVersion:1;
+interface AmberBase {
+ readonly version:1|2;
+ readonly minorVersion:0|1;
  settings:{get():Promise<Record<string,string|number|boolean>>};
  playtime(query?:{from?:string;to?:string;group?:'date'|'instance'|'account'}):Promise<{group:string;timezone:string;recording:boolean;rows:{label:string;observedMs:number|null;coverage:'unknown'|'partial'|'complete'}[]}>;
  on(event:'settings.changed',fn:(settings:Record<string,string|number|boolean>)=>void|Promise<void>):()=>void;
@@ -32,4 +32,14 @@ declare const amber:{
  https(url:string):Promise<string>;
  render(root:ElementNode):Promise<null>;
  log(message:string):Promise<null>;
-};
+}
+
+interface AmberV2 {
+ assets:{read(offset:number,length:number):Promise<string>};
+ background:{start(title:string):Promise<string>;update(id:string,percent:number):Promise<null>;finish(id:string):Promise<null>};
+ plugins:{send(target:string,body:Json):Promise<null>};
+ content:{publish(extension:string,entries:{projectId:string;title:string}[]):Promise<null>};
+ on(event:'tasks.cancelled',fn:(value:{id:string})=>void|Promise<void>):()=>void;
+ on(event:'plugins.message',fn:(value:{from:string;body:Json})=>void|Promise<void>):()=>void;
+}
+declare const amber:AmberBase & ({readonly version:1;readonly minorVersion:1}|({readonly version:2;readonly minorVersion:0}&AmberV2));

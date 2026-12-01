@@ -27,7 +27,7 @@ try{
  const init=await port.init();
  assets=init.files;
  const source=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(assets[init.entry]),c=>c.charCodeAt(0)));
- engine=await createEngine(bootstrap,source,init.grants,request,fail);
+ engine=await createEngine(bootstrap,source,init.grants,request,fail,init.version);
  for(const msg of early)deliver(msg);
  port.listen(deliver);deliver({type:'activate',value:null});if(!stopped)port.ready();
 }catch(e){fail(e);}
