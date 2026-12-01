@@ -5,9 +5,16 @@ type SessionEvent = {instanceId:string; sessionId:string; at:string};
 type Command = {id:string; instanceId:string|null; locale:string};
 type Json = null|boolean|number|string|Json[]|{[key:string]:Json};
 type Tag = 'main'|'section'|'article'|'div'|'nav'|'header'|'footer'|'h1'|'h2'|'h3'|'p'|'span'|'strong'|'em'|'small'|'label'|'button'|'input'|'ul'|'ol'|'li'|'table'|'thead'|'tbody'|'tr'|'td'|'th'|'progress'|'pre'|'code'|'img'|'details'|'summary'|'br';
-type ElementNode = {tag:Tag; text?:string; children?:(ElementNode|string|number)[]; style?:Record<string,string>; action?:string; value?:number|string; max?:number; placeholder?:string; asset?:string; alt?:string};
+type ChartNode = {tag:'chart';kind:'line'|'bar';title:string;points:{label:string;value:number|null}[]};
+type TableNode = {tag:'dataTable';columns:string[];rows:(string|number)[][];pageSize?:number};
+type ElementNode = ChartNode|TableNode|{tag:Tag; text?:string; children?:(ElementNode|string|number)[]; style?:Record<string,string>; action?:string; value?:number|string; max?:number; placeholder?:string; asset?:string; alt?:string};
 declare const amber:{
  readonly version:1;
+ readonly minorVersion:1;
+ settings:{get():Promise<Record<string,string|number|boolean>>};
+ playtime(query?:{from?:string;to?:string;group?:'date'|'instance'|'account'}):Promise<{group:string;timezone:string;recording:boolean;rows:{label:string;observedMs:number|null;coverage:'unknown'|'partial'|'complete'}[]}>;
+ on(event:'settings.changed',fn:(settings:Record<string,string|number|boolean>)=>void|Promise<void>):()=>void;
+ on(event:'mod.installed',fn:(change:{instanceId:string;title:string;version:string;at:string})=>void|Promise<void>):()=>void;
  assetText(path:string):Promise<string>;
  on(event:'permissions',fn:(grants:string[])=>void|Promise<void>):()=>void;
  has(permission:string):boolean;

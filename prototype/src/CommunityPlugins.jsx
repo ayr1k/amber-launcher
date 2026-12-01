@@ -3,6 +3,7 @@ import {pluginLabel} from '../desktop/plugin-messages.mjs';
 import {useEffect,useState} from 'react';
 import {th} from './ThemeCanvas';
 import {t as translateText} from '../desktop/localization.mjs';
+import {PluginSettings1712} from './PluginSettings1712';
 import {CheckSetting} from './SettingRow';
 import {ControlButton} from './ControlButton.mjs';
 import './community-plugins.css';
@@ -10,6 +11,8 @@ import './community-plugins.css';
 function Button(props){return <ControlButton className="button secondary" {...props}/>;}
 
 const permissionLabels={
+  "playtime.read": "读取游玩汇总",
+  "mods.events": "订阅模组安装完成事件",
   "libraries.read": "读取实例库信息",
   "instances.read": "读取实例信息",
   "tasks.read": "查看任务进度",
@@ -52,6 +55,7 @@ function PluginRow({row,act,busy}){
  const [grants,setGrants]=useState(row.grants);
  const settingsActions=m.extensions.filter(x=>x.point==='settings');
  return <article className="native-section"><h3>{pluginLabel(m,'name')} · {m.version}</h3><p>{row.id} · SDK {m.sdk.min}–{m.sdk.max} · {row.running?th('运行中','Running'):th('已停止','Stopped')}</p><p>{th('来源','Source')} · {row.current.source}</p>
+ {m.settings?.length>0&&<PluginSettings1712 row={row} act={act} busy={busy}/>}
  {available.length>0&&<fieldset className="plugin-grants" disabled={busy}>
   <legend>{th('授权范围 · 默认受管实例库','Permissions · default managed library')}</legend>
   <div className="plugin-grants-grid">{available.map(p=><CheckSetting key={p}

@@ -14204,5 +14204,13 @@
   "ma45987f1a85f": {
     "zh": "社区插件",
     "en": "Community plugins"
+  },
+  "md91b7512a106": {
+    "zh": "读取游玩汇总",
+    "en": "Read playtime summaries"
+  },
+  "m6d7d333cb205": {
+    "zh": "订阅模组安装完成事件",
+    "en": "Subscribe to completed mod installations"
   }
 }

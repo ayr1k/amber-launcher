@@ -3,8 +3,9 @@ import {open,lstat,readdir,realpath} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {validateFields} from './settings.mjs';
 export const sdk = 1;
-export const permissions = ['libraries.read','instances.read','tasks.read','game.events','instances.launch','storage','notify','files.read','files.write'];
+export const permissions = ['libraries.read','instances.read','tasks.read','game.events','instances.launch','storage','notify','files.read','files.write','playtime.read','mods.events'];
 export const points = ['tool','instance','settings','command'];
 export const packageLimit = 4 * 1024 * 1024;
 const id = /^[a-z][a-z0-9-]{0,47}$/;
@@ -22,10 +23,11 @@ export function validate(pkg){
  check(plain(pkg)&&pkg.format===1&&plain(pkg.manifest)&&plain(pkg.files),'Invalid .amberplugin envelope');
  const m=pkg.manifest;
  check(id.test(m.id)&&typeof m.id==='string'&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(m.id)&&label(m.name)&&translations(m.nameI18n)&&/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(m.version),'Invalid identity or version');
- check(Number.isInteger(m.sdk?.min)&&Number.isInteger(m.sdk.max)&&m.sdk.min>=1&&m.sdk.min<=sdk&&sdk<=m.sdk.max,'Incompatible SDK range');
+ check(Number.isInteger(m.sdk?.min)&&Number.isInteger(m.sdk.max)&&(m.sdk.minor===undefined||Number.isInteger(m.sdk.minor)&&m.sdk.minor>=0&&m.sdk.minor<=1)&&m.sdk.min>=1&&m.sdk.min<=sdk&&sdk<=m.sdk.max,'Incompatible SDK range');
  check(list(m.permissions,16)&&m.permissions.every(x=>permissions.includes(x)),'Unknown permission');
  check(list(m.domains,8)&&m.domains.every(x=>typeof x==='string'&&domain.test(x)&&!x.endsWith('.local')&&!x.endsWith('.localhost')),'Invalid HTTPS domain');
  check(list(m.extensions,32)&&m.extensions.every(x=>plain(x)&&points.includes(x.point)&&typeof x.id==='string'&&id.test(x.id)&&label(x.title)&&translations(x.titleI18n))&&new Set(m.extensions.map(x=>x.id)).size===m.extensions.length,'Invalid extension declaration');
+ validateFields(m);
  const files=Object.entries(pkg.files);
  check(files.length>0&&files.length<=64&&new Set(files.map(([n])=>n.toLowerCase())).size===files.length,'Invalid file count or duplicate name');
  let size=0;

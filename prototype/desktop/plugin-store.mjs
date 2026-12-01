@@ -38,7 +38,7 @@ export class PluginStore{
    check(old||Object.keys(rows).length<32,'Plugin limit exceeded');
    const item={digest,source,folder,manifest:pkg.manifest};
    await atomic(join(this.root,digest+'.amberplugin'),pkg);
-   rows[id]={current:item,previous:old?.current??null,enabled:false,grants:[]};return id;
+   rows[id]={current:item,previous:old?.current??null,enabled:false,grants:[],settings:old?.settings||{}};return id;
   });
  }
  async load(item){

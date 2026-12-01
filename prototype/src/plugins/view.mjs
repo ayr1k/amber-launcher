@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 const tags=new Set('main section article div nav header footer h1 h2 h3 p span strong em small label button input ul ol li table thead tbody tr td th progress pre code img details summary br'.split(' '));
 const styles=new Set('display gridTemplateColumns gap padding margin alignItems justifyContent flexDirection flexWrap alignSelf backgroundColor color fontSize fontWeight textAlign border borderRadius width maxWidth height overflow'.split(' '));
-export function renderTree(tree,assets,emit){
+import {renderWidget} from './widgets1712.mjs';
+export function renderTree(tree,assets,emit,locale){
  let count=0;
  function build(node,depth){
   if(++count>800||depth>24)throw Error('UI budget exceeded');
   if(typeof node==='string'||typeof node==='number')return document.createTextNode(String(node));
+  if(node?.tag==='chart'||node?.tag==='dataTable')return renderWidget(node,locale);
   if(!node||!tags.has(node.tag))throw Error('Unsupported element');
   const el=document.createElement(node.tag);
   if(node.text!==undefined)el.textContent=String(node.text);

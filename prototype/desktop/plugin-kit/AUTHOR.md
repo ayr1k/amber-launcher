@@ -53,6 +53,18 @@ Optional `nameI18n` on the manifest and `titleI18n` on individual extensions map
 
 清单可用 `nameI18n`、各扩展可用 `titleI18n` 提供分语言名称，例如 `{"zh-CN":"会话记录","en-US":"Sessions"}`。缺少对应语言时显示原名称。命令回调的 `locale` 为执行时的启动器语言，可用于切换插件界面。
 
+## SDK 1.1 · 主机设置和统计 / Settings and statistics
+
+Keep the SDK major range at 1. Check `amber.minorVersion >= 1` before using new methods. For a 1.1-only tool declare `sdk.minor: 1` and check for support in your entry. Old hosts may ignore the minor field. Use the offline packager beside settings.mjs. The full example in examples/playtime includes the manifest, installable entry and translations.
+
+SDK 主版本仍为 1。使用新接口前检查 `amber.minorVersion`。SDK 1.1 专用工具在清单中声明 `sdk.minor: 1`；旧宿主可能忽略此字段。保留打包器旁的 settings.mjs。examples/playtime 是可独立打包安装的双语游玩统计工具。
+
+Declare `settings` as an array of fields with key, type, default, bilingual label and optional bilingual description. Types are boolean, select (options with value and label), number (min, max), text (maxLength), and instance (requires instances.read; empty string default). Read with `await amber.settings.get()` and subscribe to `settings.changed`. Users save/reset them in Developer mode. 授权实例选择器使用当前默认受管库，撤回实例权限后值为空。设置由宿主校验、保存和重置。
+
+Grant `playtime.read` for `amber.playtime({from,to,group})`. Dates are local ISO dates, inclusive, group is date/instance/account. Unknown duration is null. Partial coverage only counts observed intervals. Account labels are anonymous groups. Missing history is never inferred. `mods.events` enables `mod.installed` for newly committed managed-mod installs. No synthetic historical install events. 日、实例与匿名账号分组共用本地时区；跨午夜分段，未知时长为 null。监听权限变更并清除已撤权的展示。
+
+Use chart nodes with kind line/bar and points [{label,value}]; null breaks the line. dataTable nodes take columns, rows and pageSize. 筛选与分页由宿主控件处理。详见 sdk.d.ts 和 examples/playtime。交付完整源码及离线 pack/check 通过的安装包。
+
 ## Compatibility and budgets · 兼容与预算
 
 SDK 1 (launcher 1.7.11) introduces the four extension points, isolated ECMAScript, presentation trees, the grants above and manual package replacement. Declare a closed SDK range. Check amber.version and amber.has before optional features. Breaking API changes require a new SDK major.

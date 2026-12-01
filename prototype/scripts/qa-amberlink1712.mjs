@@ -1,0 +1,42 @@
+// UI coverage for both packaged editions. Isolated dependency markers simulate installer presence.
+import {_electron} from 'playwright-core';
+import {join,resolve} from 'node:path';
+import {mkdtemp,mkdir,writeFile,unlink,readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+const out=resolve('review174/link1712');await mkdir(out,{recursive:true});
+const version=JSON.parse(await readFile('package.json')).version;
+for(const name of ['AMBER','AmberE']){
+ const profile=await mkdtemp(join(out,name+'-')),root=join(profile,'local'),dir=join(root,'AmberLink',name.toLowerCase());
+ await mkdir(dir,{recursive:true});const library=join(profile,'game');await mkdir(library);
+ await writeFile(join(profile,'storage.json'),JSON.stringify({schema:1,path:library,onboarded:true}));
+ const env={...process.env,AMBER_SMOKE_ROOT:profile,LOCALAPPDATA:root};delete env.ELECTRON_RUN_AS_NODE;
+ const app=await _electron.launch({executablePath:resolve('releases',version,name,'win-unpacked',name+'.exe'),args:['--qa-ui'],env,chromiumSandbox:true});
+ try{
+  let main;for(let n=0;n<200&&!main;n++){main=app.windows().find(w=>w.url().startsWith('amber://app/'));if(!main)await new Promise(r=>setTimeout(r,80));}assert.ok(main);
+  await main.waitForFunction(()=>!!window.amberDesktop?.amberLink);
+  assert.equal((await main.evaluate(()=>window.amberDesktop.amberLink('state'))).installed,false);
+  for(const f of ['Uninstall.exe','AmberLink.exe'])await writeFile(join(dir,f),'marker fixture');
+  await writeFile(join(dir,'install.id'),randomUUID());
+  for(const [language,width,height] of [['zh-CN',860,760],['en-US',1200,800]]){
+   const zh=language==='zh-CN';await app.evaluate(({BrowserWindow},[w,h])=>{const window=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith('amber://app/'));window.unmaximize();window.setContentSize(w,h);},[width,height]);
+   await main.evaluate(async language=>{const api=window.amberDesktop;await api.saveSettings({...await api.settings(),language,theme:'dark'});},language);await main.reload();
+   await main.getByRole('button',{name:zh?'设置':'Settings',exact:true}).first().click();const menu=main.locator('.settings-nav');await menu.getByRole('button',{name:'AmberLink',exact:true}).click();
+   const label=zh?'查看实例':'View instances',box=main.getByRole('checkbox',{name:label,exact:true});
+   await box.waitFor();await main.getByText(label,{exact:true}).click();await main.waitForFunction(async()=> (await window.amberDesktop.amberLink('state')).grants.includes('instances.read'));
+   const geometry=await box.evaluate(n=>{const a=n.getBoundingClientRect(),b=n.closest('label').querySelector('.check-title').getBoundingClientRect();return {delta:a.top+a.height/2-b.top-b.height/2,gap:b.left-a.right};});assert.ok(Math.abs(geometry.delta)<1&&geometry.gap>=6,JSON.stringify(geometry));
+   await main.screenshot({path:join(out,name+'-'+language+'.png'),animations:'disabled'});await main.getByText(label,{exact:true}).click();
+   await main.waitForFunction(async()=>!(await window.amberDesktop.amberLink('state')).grants.includes('instances.read'));
+  }
+  await unlink(join(dir,'install.id'));await main.locator('.settings-nav').getByRole('button',{name:'AmberLink',exact:true}).waitFor({state:'detached',timeout:12000});
+  const kit=resolve('releases',version,name,'win-unpacked/resources/app/desktop/plugin-kit'),pkg=join(profile,'stats.amberplugin');execFileSync(process.execPath,[join(kit,'package.mjs'),'pack',join(kit,'examples/playtime'),pkg]);
+  await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});dialog.showMessageBox=async()=>({response:1});},pkg);
+  const api=(...args)=>main.evaluate(args=>window.amberDesktop.plugins(...args),args);
+  await api('mode',null,true);await api('import');await api('enable','play-statistics',['playtime.read']);await api('open','play-statistics',{extension:'open'});
+  let guest;for(let i=0;i<80&&!guest;i++){guest=app.windows().find(w=>w.url().startsWith('amber-plugin:'));if(!guest)await new Promise(r=>setTimeout(r,100));}
+  await guest.getByRole('figure').waitFor();await guest.getByRole('searchbox').fill('not-a-date');assert.equal(await guest.locator('table tr').count(),1);
+  await api('settings','play-statistics',{group:'account',pagesize:5});await guest.getByRole('figure').waitFor();await api('restrict','play-statistics',[]);await guest.getByText('Playtime access is turned off.').waitFor();assert.equal(await guest.locator('svg').count(),0);
+  console.log(name,'LINK_UI_AND_SDK11_OK');
+ }finally{await app.evaluate(({app})=>{setImmediate(()=>app.exit(0));return true;}).catch(()=>{});await app.close().catch(()=>{});}
+}
