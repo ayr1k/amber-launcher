@@ -1,3 +1,9 @@
+# 1.7.11 发布验证
+
+正式发布基于 [PR #26](https://github.com/ayr1k/amber-launcher/pull/26) 的合并提交 `65d2404c6ec6fffc19863fb9570ae7cd759be356`。任务提交 `4e4654361e2dec69a2096b0e6145cc243c21f08c` 的两项工作流均已通过。[Windows 回归和 Linux 检查](https://github.com/ayr1k/amber-launcher/actions/runs/46344138522) · [测试安装包、插件验收与升级](https://github.com/ayr1k/amber-launcher/actions/runs/46344138499)
+
+任务阶段在两款 Windows 成品验证了 SDK 文件、默认关闭、安全启动、授权和插件生命周期，以及实际插件窗口。CI 从 1.7.10 升级使用隔离数据，保留旧程序备份和游戏库标记。AmberE 经确认的 SDK 请求成功启动 Minecraft 26.1 以及 AMBER 按账号策略拦截的记录来自前一任务提交 `1135721`。AMBER 真实登录与已验证账号成功进游戏、双设备联机和非 Windows 原生验收仍待实测。正式版使用 public 更新渠道，社区插件功能为预览。FreeBSD 仅实验性支持服务端与工具。安装包未签名，macOS 包未公证。
+
 # 1.7.10 发布验证
 
 用户于 2026-11-24（America/New_York）在 [PR #25](https://github.com/ayr1k/amber-launcher/pull/25) 合并后授权正式发布。合并提交为 `bbb1d6cf3faa58cb0152ff8ef6eb2f7108ed3756`，最终任务提交 `a4d7184c978e028b7557990130fe4c863df2997e` 的两项工作流均通过。[Windows 回归及 Linux 检查](https://github.com/ayr1k/amber-launcher/actions/runs/45390552816) · [测试安装包及打包启动](https://github.com/ayr1k/amber-launcher/actions/runs/45390552829)

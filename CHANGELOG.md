@@ -1,3 +1,10 @@
+## 1.7.11
+
+- Preview community plugins in Settings → Developer mode. Community plugins are off by default. Import a local .amberplugin or load a development folder, review its permissions and enable it explicitly.
+- Open installed plugins from the main menu in local and online modes. Enabled plugins can provide tools, commands, settings and actions for a selected instance in the default managed library. Permission names are localized and show their SDK identifiers.
+- SDK 1 includes a bilingual author guide, types, schema, template, offline packer and two localized examples. The runtime uses isolated plugin logic and individual grants. Instance launch requests require user confirmation.
+- The preview uses the default managed library. File export is limited to new TXT/CSV files selected by the user. Network grants allow IPv4 HTTPS GET to approved public domains.
+
 ## 1.7.10
 
 - Resolve a managed instance by its ID and validate the directory and commit marker directly. Status and recovery checks avoid repeatedly reading every neighboring instance's metadata.

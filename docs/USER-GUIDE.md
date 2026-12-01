@@ -414,3 +414,7 @@ In Tasks, expand **Download diagnostics** for a download. Its chart shows up to 
 ## 1.7.9 Importing an existing .minecraft library
 
 In Instances, register an external library to use its current directory. To make a separate managed copy, open **Import existing .minecraft** in the default library. Choose the source version and check the recognized base version and loader. Forge and NeoForge prepare and verify Java before copying. You can also choose Java in the dedicated selector. A failed or cancelled Java preflight leaves the source and any previous destination in place.
+
+## 1.7.11 Community plugin preview
+
+Open **Settings → Developer mode → Allow community plugins**. Import a local `.amberplugin` or load a source folder. Review and grant permissions individually before enabling. Use **Plugins** in the main menu to open enabled tools or settings. Select a default-library instance before running an instance action. A plugin request to start an instance requires confirmation. See the bundled [SDK 1 author guide](../prototype/desktop/plugin-kit/AUTHOR.md) for packaging, localization and permission details.

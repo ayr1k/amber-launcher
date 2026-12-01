@@ -1,3 +1,9 @@
+# 1.7.11 release verification
+
+Formal publication follows the approved merge of [PR #26](https://github.com/ayr1k/amber-launcher/pull/26) as `65d2404c6ec6fffc19863fb9570ae7cd759be356`. Both task workflows passed at `4e4654361e2dec69a2096b0e6145cc243c21f08c`. [Windows regression and Linux checks](https://github.com/ayr1k/amber-launcher/actions/runs/46344138522) · [PR installers, plugin acceptance and upgrades](https://github.com/ayr1k/amber-launcher/actions/runs/46344138499)
+
+The task verified the SDK files, default-off and recovery behavior, permission and lifecycle flows, and actual plugin windows for both Windows products. Its CI upgrade from 1.7.10 used isolated data and retained the prior program backup and library marker. The successful AmberE Minecraft 26.1 launch from a confirmed SDK request and the AMBER account-policy rejection were measured on earlier task revision `1135721`. Live AMBER sign-in and a successful game launch with verified ownership, two-device multiplayer and native non-Windows acceptance remain pending. The official release uses the public update channel and includes the community plugin preview. FreeBSD is experimental and supports servers and tools only. Packages are unsigned. macOS packages are not notarized.
+
 # 1.7.10 release verification
 
 The user authorized formal publication on November 24, 2026 (America/New_York) after [PR #25](https://github.com/ayr1k/amber-launcher/pull/25) merged as `bbb1d6cf3faa58cb0152ff8ef6eb2f7108ed3756`. Both task workflows passed at `a4d7184c978e028b7557990130fe4c863df2997e`. [Windows regression and Linux checks](https://github.com/ayr1k/amber-launcher/actions/runs/45390552816) · [PR installers and packaged startup](https://github.com/ayr1k/amber-launcher/actions/runs/45390552829)
