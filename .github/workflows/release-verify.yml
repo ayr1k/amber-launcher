@@ -19,6 +19,22 @@ jobs:
         with: {node-version: '24.22.3', package-manager-cache: false}
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
         with: {version: '11.25.0', package_json_file: prototype/package.json}
+      - name: Check public build environment before injecting a key
+        if: inputs.public_channel
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://api.github.com/repos/ayr1k/amber-launcher/environments/amber-release-build'
+          $headers = @{Accept='application/vnd.github+json'}
+          $environment = Invoke-RestMethod -Uri $url -Headers $headers -TimeoutSec 20
+          $review = @($environment.protection_rules | Where-Object { $_.type -eq 'required_reviewers' -and $_.reviewers.Count -gt 0 })
+          if ($review.Count -eq 0 -or -not $environment.deployment_branch_policy.custom_branch_policies) {
+            throw 'Public packaging requires environment reviewers and an explicit deployment branch policy.'
+          }
+          $policy = Invoke-RestMethod -Uri "$url/deployment-branch-policies?per_page=100" -Headers $headers -TimeoutSec 20
+          if ($policy.total_count -ne 1 -or $policy.branch_policies[0].name -cne 'main') {
+            throw 'Public packaging requires the exact main-only environment branch policy.'
+          }
       - name: Validate SHA and build without publication
         shell: pwsh
         env:
