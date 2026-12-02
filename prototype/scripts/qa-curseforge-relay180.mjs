@@ -127,7 +127,9 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
     await page.getByRole('option', {name: 'CurseForge', exact: true}).click();
     phase = product + ' search';
     await page.locator('.store-search input').fill('AppleSkin');
-    const hit = page.locator('.store-results article').filter({hasText: 'AppleSkin'});
+    const hit = page.locator('.store-results article').filter({
+      has: page.getByRole('heading', {name: 'AppleSkin', exact: true}),
+    });
     try {
       await hit.locator('.button.secondary').click();
     } catch (error) {
@@ -140,8 +142,13 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
     phase = product + ' details and version';
     await page.locator('.project-detail').getByRole('heading', {name: /^AppleSkin/}).waitFor();
     const picker = page.locator('.project-detail .native-section .select-trigger');
-    await picker.click();
-    await page.getByRole('option').filter({hasText: file.displayName}).click();
+    const selectedVersion = file.displayName + ' · ';
+    if (!(await picker.innerText()).trim().startsWith(selectedVersion)) {
+      await picker.click();
+      const option = page.locator('.project-detail .select-popup:popover-open [role=option]').filter({hasText: selectedVersion});
+      await option.dispatchEvent('click');
+      assert.ok((await picker.innerText()).trim().startsWith(selectedVersion));
+    }
     phase = product + ' download and install';
     await page.getByRole('button', {name: 'Install selected content and dependencies', exact: true}).click();
     const relative = 'mods/' + file.fileName;
