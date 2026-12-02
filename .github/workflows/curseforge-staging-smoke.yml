@@ -162,22 +162,35 @@ jobs:
           }
 
           function redirectTarget(response, current, original) {
-            // Diagnostics describe the rejection without logging the Location or any of its parts.
-            const reject = reason => new SmokeFailure('HTTP ' + response.status + ' (' + reason + ')');
-            const location = response.headers.get('location');
-            if (!location?.trim()) throw reject('missing redirect target');
+            // Report fixed labels only. A recognized candidate is not an approved target.
+            const reject = (reason, classification) =>
+              new SmokeFailure('HTTP ' + response.status + ' (' + reason + '); ' + classification);
+            const location = response.headers.get('location')?.trim();
+            if (!location) throw reject('missing redirect target', 'form=missing');
+            const form = location.startsWith('//') ? 'network-relative' :
+              location.startsWith('/') ? 'root-relative' :
+              location.startsWith('?') ? 'query-relative' :
+              /^[a-z][a-z0-9+.-]*:/i.test(location) ? 'absolute' : 'path-relative';
             let target;
             try {
               target = new URL(location, current);
             } catch {
-              throw reject('invalid redirect target');
+              throw reject('invalid redirect target', 'form=' + form + ' target=invalid');
             }
-            if (target.protocol !== 'https:') throw reject('non-HTTPS redirect refused');
-            if (target.origin !== original.origin) throw reject('cross-origin redirect refused');
-            if (target.pathname !== original.pathname) throw reject('different file path refused');
+            const hostClass = target.hostname === 'edge.forgecdn.net' ? 'documented-edge' :
+              target.hostname === 'mediafilez.forgecdn.net' ? 'legacy-cdn-candidate' :
+              target.hostname === 'www.curseforge.com' ? 'official-website' : 'other';
+            const samePath = target.pathname === original.pathname;
+            const https = target.protocol === 'https:';
+            const classification = 'target=' + hostClass + ' same-file-path=' + (samePath ? 'yes' : 'no') +
+              ' form=' + form + ' https=' + (https ? 'yes' : 'no') +
+              ' query=' + (target.href.split('#', 1)[0].includes('?') ? 'present' : 'absent');
+            if (!https) throw reject('non-HTTPS redirect refused', classification);
+            if (target.origin !== original.origin) throw reject('cross-origin redirect refused', classification);
+            if (!samePath) throw reject('different file path refused', classification);
             if (target.username || target.password || target.href.includes('#') ||
                 [...target.searchParams.keys()].some(name => /^(?:(?:x[-_])?api[-_]?key|authorization|cookie)$/i.test(name))) {
-              throw reject('credential or fragment in redirect refused');
+              throw reject('credential or fragment in redirect refused', classification);
             }
             return target;
           }
