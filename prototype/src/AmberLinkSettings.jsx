@@ -10,6 +10,7 @@ function linkError(error,action){
  const msg=String(error?.message||'');
  if(/Candidate installer|Candidate size changed/i.test(msg))return copy('安装包与此候选版不匹配。请重新选择本轮验收的 AmberLink EXE。','Candidate installer mismatch. Choose the AmberLink EXE supplied for this build.');
  if(msg.includes('Installer exited 2'))return copy('无法验证当前启动器的安装位置。请修复此版本后重试。','This launcher installation could not be verified. Repair this edition and try again.');
+ if(msg.includes('Official AmberLink mirror unavailable'))return copy('AmberLink 官方镜像暂不可用。请稍后重试。','The official AmberLink mirror is temporarily unavailable. Try again later.');
  if(msg.includes('Official download pending'))return copy('正式下载尚未开放。请选择已下载的候选 EXE。','The official download is not open yet. Choose the downloaded candidate EXE.');
  if(action==='install'||action==='local-candidate')return copy('安装未完成。请检查安装包和磁盘空间后重试。','Installation did not finish. Check the installer and available disk space, then retry.');
  if(action==='state')return copy('暂时无法读取连接状态。请重新打开 AmberLink 设置。','Connection status is unavailable. Reopen AmberLink settings.');
