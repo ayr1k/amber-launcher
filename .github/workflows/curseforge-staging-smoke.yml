@@ -83,31 +83,82 @@ jobs:
           const maxFileBytes = 600_000_000;
           let stage = 'search';
 
+          class SmokeFailure extends Error {}
+
+          function transportFailure(error) {
+            const code = error?.cause?.code ?? error?.code;
+            if (error?.name === 'TimeoutError' ||
+                ['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(code)) {
+              return new SmokeFailure('timeout');
+            }
+            if (['ENOTFOUND', 'EAI_AGAIN'].includes(code)) return new SmokeFailure('dns');
+            if (typeof code === 'string' && (/^(ERR_TLS_|ERR_SSL_)/.test(code) ||
+                ['CERT_HAS_EXPIRED', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN',
+                 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'].includes(code))) {
+              return new SmokeFailure('tls');
+            }
+            return new SmokeFailure('network');
+          }
+
           async function get(url, headers, timeout) {
-            const response = await fetch(url, {
-              method: 'GET',
-              headers: {'User-Agent': userAgent, 'Cache-Control': 'no-store', ...headers},
-              credentials: 'omit',
-              redirect: 'error',
-              cache: 'no-store',
-              signal: AbortSignal.timeout(timeout),
-            });
-            if (response.status !== 200) throw new Error('Unexpected response status');
-            return response;
+            let response;
+            try {
+              response = await fetch(url, {
+                method: 'GET',
+                headers: {'User-Agent': userAgent, 'Cache-Control': 'no-store', ...headers},
+                credentials: 'omit',
+                // Observe the status while refusing to follow any redirect.
+                redirect: 'manual',
+                cache: 'no-store',
+                signal: AbortSignal.timeout(timeout),
+              });
+            } catch (error) {
+              throw transportFailure(error);
+            }
+            const {status} = response;
+            if (status === 200) return response;
+            if (!Number.isInteger(status) || status < 100 || status > 599) {
+              throw new SmokeFailure('invalid HTTP status');
+            }
+            const outcome = status >= 300 && status < 400 ? ' (redirect refused)' : '';
+            throw new SmokeFailure('HTTP ' + status + outcome);
           }
 
           async function api(path, params) {
             const url = new URL(apiOrigin + '/v1' + path);
             if (params) url.search = new URLSearchParams(params);
             const response = await get(url, {Accept: 'application/json', 'x-api-key': key}, 20_000);
-            return (await response.json()).data;
+            try {
+              return (await response.json())?.data;
+            } catch (error) {
+              if (error instanceof SyntaxError) throw new SmokeFailure('invalid JSON');
+              throw transportFailure(error);
+            }
+          }
+
+          function officialDownloadURL(value) {
+            if (typeof value !== 'string' || !value) throw new SmokeFailure('missing download address');
+            let url;
+            try {
+              url = new URL(value);
+            } catch {
+              throw new SmokeFailure('invalid absolute URL');
+            }
+            if (url.protocol !== 'https:') throw new SmokeFailure('non-HTTPS scheme');
+            if (url.origin !== downloadOrigin) throw new SmokeFailure('unapproved origin');
+            if (url.username || url.password) throw new SmokeFailure('embedded credentials');
+            if (url.search || url.hash) throw new SmokeFailure('query or fragment present');
+            if (!/^\/files\/[0-9]+\/[0-9]+\/[^/]+$/.test(url.pathname)) {
+              throw new SmokeFailure('unsupported file path');
+            }
+            return url;
           }
 
           try {
             const results = await api('/mods/search', {gameId: minecraftGameId, slug, pageSize: 10});
             if (!Array.isArray(results) ||
                 !results.some(row => String(row.id) === projectId && row.slug === slug && row.gameId === minecraftGameId)) {
-              throw new Error('Expected project absent from search');
+              throw new SmokeFailure('expected project absent');
             }
 
             stage = 'author distribution';
@@ -115,7 +166,7 @@ jobs:
             const project = await api(projectPath);
             if (String(project?.id) !== projectId || project.gameId !== minecraftGameId ||
                 project.slug !== slug || project.isAvailable !== true || project.allowModDistribution !== true) {
-              throw new Error('Author distribution is not explicitly allowed');
+              throw new SmokeFailure('author permission not explicit');
             }
 
             stage = 'version and checksum metadata';
@@ -125,32 +176,40 @@ jobs:
             if (String(file?.id) !== fileId || String(file.modId) !== projectId ||
                 file.gameId !== minecraftGameId || file.isAvailable !== true || !expectedHash ||
                 !Number.isSafeInteger(file.fileLength) || file.fileLength < 1 || file.fileLength > maxFileBytes) {
-              throw new Error('File ID, availability, length, or provider checksum is invalid');
+              throw new SmokeFailure('invalid file or checksum metadata');
             }
 
-            stage = 'official download';
-            const url = new URL(await api(filePath + '/download-url'));
-            if (url.origin !== downloadOrigin || url.username || url.password || url.search ||
-                url.hash || !/^\/files\/[0-9]+\/[0-9]+\/[^/]+$/.test(url.pathname)) {
-              throw new Error('Download URL is outside the official file route');
-            }
+            stage = 'download-url API';
+            const address = await api(filePath + '/download-url');
+            stage = 'download URL validation';
+            const url = officialDownloadURL(address);
+            stage = 'CDN HTTP response';
             const response = await get(url, {Accept: 'application/octet-stream', 'x-api-key': key}, 180_000);
+
+            stage = 'CDN body';
+            if (!response.body) throw new SmokeFailure('missing response body');
             const hash = createHash('sha1');
             let length = 0;
-            for await (const chunk of response.body) {
-              length += chunk.byteLength;
-              if (length > file.fileLength) throw new Error('Download exceeds its declared length');
-              hash.update(chunk);
+            try {
+              for await (const chunk of response.body) {
+                length += chunk.byteLength;
+                if (length > file.fileLength) throw new SmokeFailure('declared length exceeded');
+                hash.update(chunk);
+              }
+            } catch (error) {
+              if (error instanceof SmokeFailure) throw error;
+              throw transportFailure(error);
             }
 
             stage = 'download checksum';
             if (length !== file.fileLength || hash.digest('hex') !== expectedHash.toLowerCase()) {
-              throw new Error('Download differs from the provider metadata');
+              throw new SmokeFailure('length or SHA-1 mismatch');
             }
             console.log('CurseForge upstream search, author permission, version, authenticated download and checksum passed.');
-          } catch {
-            // Upstream errors can contain URLs or provider metadata.
-            console.error('CurseForge staging smoke failed at ' + stage + '.');
+          } catch (error) {
+            // Only return locally constructed reasons. Never print provider errors or URLs.
+            const reason = error instanceof SmokeFailure ? error.message : 'check failed';
+            console.error('CurseForge staging smoke failed at ' + stage + ': ' + reason + '.');
             process.exitCode = 1;
           }
           NODE
