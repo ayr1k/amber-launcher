@@ -52,6 +52,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Check upstream connectivity for an authorized project, version, and download
         env:
           STAGING_KEY: ${{ secrets.AMBER_CURSEFORGE_STAGING_SERVICE_KEY_180 }}
@@ -61,6 +65,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import {createHash} from 'node:crypto';
+          import {CurseForgeCdnError, officialCurseForgeCdnURL, openCurseForgeCdn} from './prototype/worker/curseforge-cdn180.mjs';
 
           const {STAGING_KEY: key, PROJECT_SLUG: slug, PROJECT_ID: projectId, FILE_ID: fileId} = process.env;
           delete process.env.STAGING_KEY;
@@ -76,10 +81,6 @@ jobs:
           }
 
           const apiOrigin = 'https://api.curseforge.com';
-          // https://blog.curseforge.com/introducing-api-key-authentication-for-curseforge-file-downloads/
-          const downloadOrigin = 'https://edge.forgecdn.net';
-          const maxDownloadRedirects = 2;
-          const redirectStatuses = new Set([301, 302, 303, 307, 308]);
           const userAgent = 'AMBER-CurseForge/1.8 (+https://amber.ayuki-ayr1k.com)';
           const minecraftGameId = 432;
           const maxFileBytes = 600_000_000;
@@ -143,76 +144,6 @@ jobs:
             }
           }
 
-          function officialDownloadURL(value) {
-            if (typeof value !== 'string' || !value) throw new SmokeFailure('missing download address');
-            let url;
-            try {
-              url = new URL(value);
-            } catch {
-              throw new SmokeFailure('invalid absolute URL');
-            }
-            if (url.protocol !== 'https:') throw new SmokeFailure('non-HTTPS scheme');
-            if (url.origin !== downloadOrigin) throw new SmokeFailure('unapproved origin');
-            if (url.username || url.password) throw new SmokeFailure('embedded credentials');
-            if (url.search || url.hash) throw new SmokeFailure('query or fragment present');
-            if (!/^\/files\/[0-9]+\/[0-9]+\/[^/]+$/.test(url.pathname)) {
-              throw new SmokeFailure('unsupported file path');
-            }
-            return url;
-          }
-
-          function redirectTarget(response, current, original) {
-            // Report fixed labels only. A recognized candidate is not an approved target.
-            const reject = (reason, classification) =>
-              new SmokeFailure('HTTP ' + response.status + ' (' + reason + '); ' + classification);
-            const location = response.headers.get('location')?.trim();
-            if (!location) throw reject('missing redirect target', 'form=missing');
-            const form = location.startsWith('//') ? 'network-relative' :
-              location.startsWith('/') ? 'root-relative' :
-              location.startsWith('?') ? 'query-relative' :
-              /^[a-z][a-z0-9+.-]*:/i.test(location) ? 'absolute' : 'path-relative';
-            let target;
-            try {
-              target = new URL(location, current);
-            } catch {
-              throw reject('invalid redirect target', 'form=' + form + ' target=invalid');
-            }
-            const hostClass = target.hostname === 'edge.forgecdn.net' ? 'documented-edge' :
-              target.hostname === 'mediafilez.forgecdn.net' ? 'legacy-cdn-candidate' :
-              target.hostname === 'www.curseforge.com' ? 'official-website' : 'other';
-            const samePath = target.pathname === original.pathname;
-            const https = target.protocol === 'https:';
-            const classification = 'target=' + hostClass + ' same-file-path=' + (samePath ? 'yes' : 'no') +
-              ' form=' + form + ' https=' + (https ? 'yes' : 'no') +
-              ' query=' + (target.href.split('#', 1)[0].includes('?') ? 'present' : 'absent');
-            if (!https) throw reject('non-HTTPS redirect refused', classification);
-            if (target.origin !== original.origin) throw reject('cross-origin redirect refused', classification);
-            if (!samePath) throw reject('different file path refused', classification);
-            if (target.username || target.password || target.href.includes('#') ||
-                [...target.searchParams.keys()].some(name => /^(?:(?:x[-_])?api[-_]?key|authorization|cookie)$/i.test(name))) {
-              throw reject('credential or fragment in redirect refused', classification);
-            }
-            return target;
-          }
-
-          async function download(original) {
-            // The documented CDN origin and exact file path are pinned for every authenticated hop.
-            const headers = {Accept: 'application/octet-stream', 'x-api-key': key};
-            const signal = AbortSignal.timeout(180_000);
-            const visited = new Set([original.href]);
-            let current = original;
-            for (let redirects = 0; ; redirects += 1) {
-              const response = await get(current, headers, signal);
-              if (!redirectStatuses.has(response.status)) return expectOK(response);
-              void response.body?.cancel().catch(() => {});
-              if (redirects === maxDownloadRedirects) throw new SmokeFailure('redirect limit exceeded');
-              const target = redirectTarget(response, current, original);
-              if (visited.has(target.href)) throw new SmokeFailure('redirect loop');
-              visited.add(target.href);
-              current = target;
-            }
-          }
-
           try {
             const results = await api('/mods/search', {gameId: minecraftGameId, slug, pageSize: 10});
             if (!Array.isArray(results) ||
@@ -241,9 +172,17 @@ jobs:
             stage = 'download-url API';
             const address = await api(filePath + '/download-url');
             stage = 'download URL validation';
-            const url = officialDownloadURL(address);
+            const url = officialCurseForgeCdnURL(address);
             stage = 'CDN HTTP response';
-            const response = await download(url);
+            let response;
+            try {
+              response = await openCurseForgeCdn(url.href, {
+                apiKey: key, userAgent, signal: AbortSignal.timeout(180_000),
+              });
+            } catch (error) {
+              throw error instanceof CurseForgeCdnError ? error : transportFailure(error);
+            }
+            expectOK(response);
 
             stage = 'CDN body';
             if (!response.body) throw new SmokeFailure('missing response body');
@@ -267,7 +206,7 @@ jobs:
             console.log('CurseForge upstream search, author permission, version, authenticated download and checksum passed.');
           } catch (error) {
             // Only return locally constructed reasons. Never print provider errors or URLs.
-            const reason = error instanceof SmokeFailure ? error.message : 'check failed';
+            const reason = error instanceof SmokeFailure || error instanceof CurseForgeCdnError ? error.message : 'check failed';
             console.error('CurseForge staging smoke failed at ' + stage + ': ' + reason + '.');
             process.exitCode = 1;
           }

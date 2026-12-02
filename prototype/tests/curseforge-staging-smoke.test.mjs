@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const workflow = readFileSync(new URL('../../.github/workflows/curseforge-staging-smoke.yml', import.meta.url), 'utf8');
 const nodeBlock = workflow.match(/node --input-type=module <<'NODE'\r?\n([\s\S]+?)\r?\n {10}NODE(?:\r?\n|$)/)?.[1];
 assert.ok(nodeBlock, 'the workflow contains the upstream Node smoke');
@@ -28,11 +30,13 @@ const mock = `
   if (scenario === 'with-query') downloadUrl.search = '?source=private-fixture';
   if (scenario === 'wrong-path') downloadUrl.pathname = '/private-fixture.jar';
   const signedQuery = '?ticket=private-fixture-';
+  const handoffHost = 'mediafilez.forgecdn.net';
+  const handoffOrigin = 'https://' + handoffHost;
   let cdnAttempts = 0;
   let cdnSignal;
   process.on('exit', () => console.log('CDN attempts: ' + cdnAttempts));
 
-  // Every request is intercepted. The CDN fixture only serves bytes after authentication.
+  // Every request is intercepted. Only the first CDN origin accepts credentials.
   globalThis.fetch = async (target, options) => {
     const url = new URL(target);
     if (url.origin === 'https://api.curseforge.com') {
@@ -51,6 +55,23 @@ const mock = `
 
     cdnAttempts += 1;
     cdnSignal ??= options.signal;
+    if (url.origin === handoffOrigin) {
+      const headers = new Headers(options.headers);
+      if (cdnAttempts !== 2 || url.href !== handoffOrigin + downloadUrl.pathname ||
+          ['x-api-key', 'Authorization', 'Cookie', 'Referer'].some(name => headers.has(name)) ||
+          options.redirect !== 'manual' || options.credentials !== 'omit' ||
+          options.referrerPolicy !== 'no-referrer' || options.cache !== 'no-store' ||
+          options.signal !== cdnSignal) {
+        return new Response('private-fixture', {status: 400});
+      }
+      const headersWithLocation = {Location: 'https://private-fixture.invalid' + url.pathname};
+      if (scenario === 'handoff-redirect') return new Response(null, {status: 302, headers: headersWithLocation});
+      if (scenario === 'handoff-401') return new Response(null, {status: 401, headers: headersWithLocation});
+      if (scenario === 'handoff-403') return new Response(null, {status: 403, headers: headersWithLocation});
+      if (scenario === 'handoff-bad-hash') return new Response('wrong bytes!');
+      if (scenario === 'handoff-oversize') return new Response(fileBytes + 'x');
+      return new Response(fileBytes);
+    }
     const expected = new URL(downloadUrl);
     if (cdnAttempts > 1) expected.search = signedQuery + (cdnAttempts - 1);
     if (url.href !== expected.href || options.headers['x-api-key'] !== 'test-key' ||
@@ -58,7 +79,7 @@ const mock = `
         options.credentials !== 'omit' || options.signal !== cdnSignal) {
       return new Response('private-fixture', {status: 400});
     }
-    if (scenario === 'same-file-redirect' && cdnAttempts === 1) {
+    if (['same-file-redirect', 'handoff-after-edge-redirect'].includes(scenario) && cdnAttempts === 1) {
       return new Response(null, {status: 302, headers: {Location: signedQuery + '1'}});
     }
     if (['two-redirects', 'redirect-limit'].includes(scenario) &&
@@ -67,7 +88,22 @@ const mock = `
     }
     if (scenario === 'cdn-http') return new Response('private-fixture', {status: 401});
     if (scenario === 'cdn-redirect') return Response.redirect('https://private-fixture.invalid' + url.pathname, 302);
-    if (scenario === 'cdn-redirect-other-cdn') return Response.redirect('https://mediafilez.forgecdn.net' + url.pathname, 302);
+    if (scenario.startsWith('handoff-')) {
+      const canonical = handoffOrigin + url.pathname;
+      const locations = {
+        'handoff-query': canonical + '?ticket=private-fixture',
+        'handoff-empty-query': canonical + '?',
+        'handoff-fragment': canonical + '#private-fixture',
+        'handoff-userinfo': 'https://private-fixture@' + handoffHost + url.pathname,
+        'handoff-port': handoffOrigin + ':443' + url.pathname,
+        'handoff-other-port': handoffOrigin + ':444' + url.pathname,
+        'handoff-http': 'http://' + handoffHost + url.pathname,
+        'handoff-network-relative': '//' + handoffHost + url.pathname,
+        'handoff-wrong-path': handoffOrigin + '/files/1234/57/private-fixture.jar',
+      };
+      return new Response(null, {status: scenario === 'handoff-307' ? 307 : 302,
+        headers: {Location: locations[scenario] ?? canonical}});
+    }
     if (scenario === 'cdn-redirect-lookalike') {
       return Response.redirect('https://edge.forgecdn.net.private-fixture.invalid' + url.pathname + '?ticket=private-fixture', 302);
     }
@@ -116,7 +152,22 @@ for (const [scenario, attempts, failure] of [
   ['two-redirects', 3, null],
   ['redirect-limit', 3, 'CDN HTTP response: redirect limit exceeded'],
   ['cdn-redirect', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=other same-file-path=yes form=absolute https=yes query=absent'],
-  ['cdn-redirect-other-cdn', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=legacy-cdn-candidate same-file-path=yes form=absolute https=yes query=absent'],
+  ['handoff-authorized', 2, null],
+  ['handoff-redirect', 2, 'CDN HTTP response: HTTP 302 (CDN handoff redirect refused)'],
+  ['handoff-401', 2, 'CDN HTTP response: HTTP 401'],
+  ['handoff-403', 2, 'CDN HTTP response: HTTP 403'],
+  ['handoff-bad-hash', 2, 'download checksum: length or SHA-1 mismatch'],
+  ['handoff-oversize', 2, 'CDN body: declared length exceeded'],
+  ...['fragment', 'userinfo', 'port', 'other-port', 'after-edge-redirect'].map(kind => [
+    'handoff-' + kind, kind === 'after-edge-redirect' ? 2 : 1,
+    'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=legacy-cdn-candidate same-file-path=yes form=absolute https=yes query=absent',
+  ]),
+  ...['query', 'empty-query'].map(kind => ['handoff-' + kind, 1,
+    'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=legacy-cdn-candidate same-file-path=yes form=absolute https=yes query=present']),
+  ['handoff-307', 1, 'CDN HTTP response: HTTP 307 (cross-origin redirect refused); target=legacy-cdn-candidate same-file-path=yes form=absolute https=yes query=absent'],
+  ['handoff-http', 1, 'CDN HTTP response: HTTP 302 (non-HTTPS redirect refused); target=legacy-cdn-candidate same-file-path=yes form=absolute https=no query=absent'],
+  ['handoff-network-relative', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=legacy-cdn-candidate same-file-path=yes form=network-relative https=yes query=absent'],
+  ['handoff-wrong-path', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=legacy-cdn-candidate same-file-path=no form=absolute https=yes query=absent'],
   ['cdn-redirect-lookalike', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=other same-file-path=yes form=absolute https=yes query=present'],
   ['cdn-redirect-web', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=official-website same-file-path=no form=network-relative https=yes query=present'],
   ['cdn-redirect-port', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=documented-edge same-file-path=yes form=absolute https=yes query=absent'],
@@ -136,6 +187,7 @@ for (const [scenario, attempts, failure] of [
 ]) {
   test('CurseForge upstream download: ' + scenario, () => {
     const result = spawnSync(process.execPath, ['--input-type=module'], {
+      cwd: root,
       input: mock + '\n' + smoke,
       encoding: 'utf8',
       timeout: 10_000,
