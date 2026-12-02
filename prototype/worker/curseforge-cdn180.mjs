@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // https://blog.curseforge.com/introducing-api-key-authentication-for-curseforge-file-downloads/
 const officialOrigin = 'https://edge.forgecdn.net';
+const handoffOrigin = 'https://mediafilez.forgecdn.net';
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 const maxRedirects = 2;
 
@@ -24,7 +25,7 @@ export function officialCurseForgeCdnURL(value) {
   return url;
 }
 
-function redirectTarget(response, current, original) {
+function redirectTarget(response, current, original, firstResponse) {
   const location = response.headers.get('location');
   const fail = (reason, classification) => new CurseForgeCdnError(
     'HTTP ' + response.status + ' (' + reason + '); ' + classification
@@ -41,8 +42,11 @@ function redirectTarget(response, current, original) {
   } catch {
     throw fail('invalid redirect target', 'form=' + form + ' target=invalid');
   }
-  // Emit only fixed labels. The legacy candidate is classified for evidence,
-  // never treated as an approved destination.
+  // Compare the raw Location as well as its parsed origin. The exact form
+  // observed in staging has the original file path and no authority modifiers.
+  if (firstResponse && response.status === 302 && target.origin === handoffOrigin &&
+      location === handoffOrigin + original.pathname) return target;
+  // Emit only fixed labels for all rejected addresses.
   const hostClass = target.hostname === 'edge.forgecdn.net' ? 'documented-edge' :
     target.hostname === 'mediafilez.forgecdn.net' ? 'legacy-cdn-candidate' :
     target.hostname === 'www.curseforge.com' ? 'official-website' : 'other';
@@ -63,19 +67,29 @@ function redirectTarget(response, current, original) {
 
 export async function openCurseForgeCdn(value, {apiKey, userAgent, signal, start = 0, fetcher = fetch}) {
   const original = officialCurseForgeCdnURL(value);
-  const headers = {Accept: 'application/octet-stream', 'x-api-key': apiKey,
-    'User-Agent': userAgent, 'Cache-Control': 'no-store'};
+  if (typeof apiKey !== 'string' || !apiKey.trim()) throw new CurseForgeCdnError('missing edge authentication');
+  const headers = {Accept: 'application/octet-stream', 'User-Agent': userAgent, 'Cache-Control': 'no-store'};
   if (start > 0) headers.Range = 'bytes=' + start + '-';
+  const options = {method: 'GET', redirect: 'manual', credentials: 'omit', referrerPolicy: 'no-referrer',
+    cache: 'no-store', signal};
+  const edgeHeaders = {...headers, 'x-api-key': apiKey};
   const visited = new Set([original.href]);
   let current = original;
   for (let redirects = 0; ; redirects += 1) {
-    const response = await fetcher(current, {
-      method: 'GET', redirect: 'manual', credentials: 'omit', cache: 'no-store', signal, headers,
-    });
+    const response = await fetcher(current, {...options, headers: edgeHeaders});
     if (!redirectStatuses.has(response.status)) return response;
     void response.body?.cancel().catch(() => {});
     if (redirects === maxRedirects) throw new CurseForgeCdnError('redirect limit exceeded');
-    const target = redirectTarget(response, current, original);
+    const target = redirectTarget(response, current, original, redirects === 0);
+    if (target.origin === handoffOrigin) {
+      // Follow this actual Location once with explicitly credential-free headers.
+      const handoff = await fetcher(target, {...options, headers});
+      if (handoff.status >= 300 && handoff.status < 400) {
+        void handoff.body?.cancel().catch(() => {});
+        throw new CurseForgeCdnError('HTTP ' + handoff.status + ' (CDN handoff redirect refused)');
+      }
+      return handoff;
+    }
     if (visited.has(target.href)) throw new CurseForgeCdnError('redirect loop');
     visited.add(target.href);
     current = target;

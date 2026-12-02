@@ -105,6 +105,9 @@ jobs:
         run: node scripts/qa-smoke174.cjs
         env:
           AMBER_QA_OUTPUT: ${{ github.workspace }}/prototype/review174/packaged
+      - name: Verify stable AmberLink installation from both settings pages
+        if: (github.head_ref || github.ref_name) == 'codex/amberlink-official-mirror-180'
+        run: node scripts/qa-amberlink-mirror180.mjs
       - name: Exercise packaged community plugins in both editions
         if: (github.head_ref || github.ref_name) == 'task/1.7.11-developer-plugins'
         run: node scripts/qa-plugins1711.mjs

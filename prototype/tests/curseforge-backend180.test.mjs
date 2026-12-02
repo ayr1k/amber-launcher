@@ -12,6 +12,7 @@ import {createCurseForgeBackend,createCurseForgeCdnAdapter,curseForgeServiceUser
 const base = 'https://amber-relay.invalid/api/curseforge/v1/';
 const api = 'https://api.curseforge.com/v1/';
 const edge = 'https://edge.forgecdn.net/files/123/456/fixture.jar';
+const handoff = 'https://mediafilez.forgecdn.net'+new URL(edge).pathname;
 const tokenizedEdge = edge+'?ticket=fixture-download-ticket';
 const project = {id:123,gameId:432,classId:6,name:'Fixture',summary:'Fixture mod',allowModDistribution:true};
 const bytes = Buffer.from('isolated approved download fixture');
@@ -64,7 +65,7 @@ function fixture(changes={}){
       async fetcher(input,options){
         const url=String(input);
         const headers=new Headers(options.headers);
-        assert.equal(headers.get('x-api-key'),setup.apiKey);
+        assert.equal(headers.get('x-api-key'),url===handoff?null:setup.apiKey);
         assert.equal(options.redirect,'manual');
         assert.equal(options.credentials,'omit');
         assert.equal(options.cache,'no-store');
@@ -74,14 +75,16 @@ function fixture(changes={}){
         }
         seen.cdn.push(url);
         if(url===edge){
-          return Response.redirect(changes.cdnRedirect??tokenizedEdge,302);
+          return Response.redirect(changes.cdnRedirect??handoff,302);
         }
-        assert.equal(url,tokenizedEdge);
+        assert.equal(url,handoff);
+        for(const name of ['Authorization','Cookie','Referer']) assert.equal(headers.has(name),false);
+        assert.equal(options.referrerPolicy,'no-referrer');
         const range=headers.get('range');
         const start=range?Number(/^bytes=(\d+)-$/.exec(range)[1]):0;
         assert.equal(range,changes.expectedRange??null);
         return new Response((changes.stream??bytes).subarray(start),{
-          status:start?206:200,
+          status:changes.streamStatus??(start?206:200),
           headers:start?{'Content-Range':'bytes '+start+'-'+(bytes.length-1)+'/'+bytes.length}:{},
         });
       },
@@ -125,7 +128,7 @@ test('native CurseForge search, details, versions and install use protected stre
   await download(file,{root,fetcher:browser});
   assert.deepEqual(await readFile(path),bytes);
   assert.ok(seen.client.includes(base+fileRoute));
-  assert.deepEqual(seen.cdn,[edge,tokenizedEdge]);
+  assert.deepEqual(seen.cdn,[edge,handoff]);
   assert.ok(seen.api.includes(api+'mods/123/files/456/download-url'));
   assert.ok(seen.api.includes(api+'mods/123/files/456'));
   const corrupt=Buffer.alloc(bytes.length,9);
@@ -134,9 +137,12 @@ test('native CurseForge search, details, versions and install use protected stre
   const denied=fixture({project:{allowModDistribution:false}});
   await assert.rejects(download({...file,path:join(root,'denied.jar')},{root,fetcher:denied.browser}),{code:'CURSEFORGE_DISTRIBUTION'});
   assert.equal(denied.seen.cdn.length,0);
-  const restricted=fixture({streamStatus:401});
-  await assert.rejects(download({...file,path:join(root,'restricted.jar')},{root,fetcher:restricted.browser}),{code:'CURSEFORGE_CDN_AUTH'});
-  assert.deepEqual(restricted.seen.cdn,[tokenizedEdge]);
+  for(const streamStatus of [401,403]){
+    const restricted=fixture({useCdnAdapter:true,streamStatus});
+    const code=streamStatus===401?'CURSEFORGE_CDN_AUTH':'DOWNLOAD_RESTRICTED';
+    await assert.rejects(download({...file,path:join(root,'restricted.jar')},{root,fetcher:restricted.browser}),{code});
+    assert.deepEqual(restricted.seen.cdn,[edge,handoff]);
+  }
 });
 
 test('file relay performs no CDN retry against another origin or a mismatched official file',async()=>{
@@ -151,6 +157,9 @@ test('file relay performs no CDN retry against another origin or a mismatched of
   const mismatched=fixture({useCdnAdapter:true,officialUrl:'https://edge.forgecdn.net/files/123/789/fixture.jar'});
   assert.equal((await mismatched.handle(new Request(base+fileRoute),context)).status,502);
   assert.deepEqual(mismatched.seen.cdn,[]);
+  const redirectedUrl=fixture({useCdnAdapter:true,officialUrl:handoff});
+  assert.equal((await redirectedUrl.handle(new Request(base+fileRoute),context)).status,502);
+  assert.deepEqual(redirectedUrl.seen.cdn,[]);
   const denied=fixture({useCdnAdapter:true,project:{allowModDistribution:false}});
   assert.equal((await denied.handle(new Request(base+fileRoute),context)).status,403);
   assert.deepEqual(denied.seen.api,[api+'mods/123']);
