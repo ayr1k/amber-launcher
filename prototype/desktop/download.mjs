@@ -1,4 +1,5 @@
 import {curseHeaders141} from './curseforge-key141.mjs';
+import {approvedCurseForgeMetadataURL,approvedCurseForgeTransferURL} from './curseforge-approved180.mjs';
 import {withFileLock,withTransferBudget,transferStatus144} from './task-queue132.mjs';
 import {segmentRanges,segmentedDownload,clearSegments,segmentPaths} from './download-segments148.mjs';
 // SPDX-License-Identifier: MPL-2.0
@@ -39,6 +40,8 @@ const transferHeaders=new Set(['accept','accept-encoding','range','if-range']);
 const responseOrigins=new WeakMap(), contentHealth=new WeakMap();
 export async function officialFetch(url,{signal,fetcher=fetch,headers={},sameOrigin=false,publicFile=false,onHop,authorizedEdgeURL}={}){
  let next=safeURL(url);
+ const relay=approvedCurseForgeMetadataURL(next);
+ if(relay) return fetchApprovedCurseForge(relay,{signal,fetcher});
  const origin=new URL(next).origin;
  const initialPlatform=publicFile&&filePlatform(next);
  const authorizedCurseForge=initialPlatform==='curseforge'&&next===authorizedEdgeURL&&Boolean(curseForgeFileURL(next));
@@ -80,6 +83,17 @@ export async function officialFetch(url,{signal,fetcher=fetch,headers={},sameOri
  throw Error('Too many redirects / 下载重定向次数过多');
 }
 
+async function fetchApprovedCurseForge(url,{signal,fetcher,transfer=false,offset=0}){
+ const headers=transfer?{'Accept-Encoding':'identity',...(offset?{Range:`bytes=${offset}-`}:{})}:{Accept:'application/json'};
+ const response=await fetcher(url,{signal,redirect:'manual',credentials:'omit',headers});
+ if(!(transfer?[200,206].includes(response.status):response.status===200)){
+  await response.body?.cancel();
+  throw Object.assign(Error('Approved CurseForge request failed'),{status:response.status,retryAfterMs:retryAfter(response.headers.get('retry-after'))});
+ }
+ responseOrigins.set(response,new URL(url).hostname);
+ return response;
+}
+
 async function refreshModrinthAddress(file, fetcher, signal){
  const identity=file.versionId;
  if(typeof identity==='string'&&/^[A-Za-z0-9]{1,100}$/.test(identity)){
@@ -119,7 +133,7 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
   const auto=isContent&&(network?.settings.contentMode||'auto')==='auto';
   const allowFallback=auto&&network?.settings.fallback!==false;
   const original=file.url, curseForgeAsset=platform==='curseforge'||hasCurseForgeIdentity(file);
-  let authorizedEdgeURL, first=original, replacePartial=false;
+  let authorizedEdgeURL, approvedTransfer, first=original, replacePartial=false;
   if(curseForgeAsset){
    const selected=curseForgeFileURL(original);
    if(!selected)throw Object.assign(Error('CurseForge file address could not be verified. Preview it again or open the project page. / 无法验证 CurseForge 文件地址，请重新预览或打开项目页。'),{code:'CURSEFORGE_DISTRIBUTION',status:403});
@@ -130,7 +144,8 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
     if(!allowFallback)throw Error('CurseForge changed the selected file address. Preview the file again. / CurseForge 已更新文件地址，请重新预览。');
     replacePartial=true;meter?.fallback(new URL(original).hostname,new URL(authorizedEdgeURL).hostname);
    }
-   first=authorizedEdgeURL;
+   approvedTransfer=approvedCurseForgeTransferURL(file.versionId);
+   first=approvedTransfer||authorizedEdgeURL;
   }
   if(await verified(file))return complete({cached:true},{bytes:file.size||0,phase:'cached'});
   if(file.url==='amber-cache:'+file.hash){const cache=safePath(root,'loader-cache/'+file.hash);if(!await verified({...file,path:cache}))throw Error('加载器补丁缓存损坏，请重新安装加载器。');signal?.throwIfAborted();await copyFile(cache,file.path);return complete({cached:true},{bytes:file.size||0,phase:'cached'});}
@@ -186,7 +201,8 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
        if(cooldown>0)throw Object.assign(Error('Rate limited / 请求过于频繁'),{status:429,retryAfterMs:cooldown,cooldown:true});
        connectTimer=setTimeout(()=>controller.abort(Object.assign(Error('Connection timed out / 连接超时'),{code:'IDLE'})),allowFallback&&choices.length?6000:12000);
       }
-      const r=await officialFetch(current,{signal:combined,fetcher,publicFile:isContent,authorizedEdgeURL,
+      const r=approvedTransfer?await fetchApprovedCurseForge(approvedTransfer,{signal:combined,fetcher,transfer:true,offset}):
+       await officialFetch(current,{signal:combined,fetcher,publicFile:isContent,authorizedEdgeURL,
         onHop:isContent?url=>visited.add(url):undefined,
         headers:{'Accept-Encoding':'identity',...(offset?{Range:`bytes=${offset}-`}:{})}});
       clearTimeout(connectTimer);
@@ -238,7 +254,7 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
         }
         let next;
         if(allowFallback&&![401,403].includes(e.status))next=choices.find(url=>!visited.has(url));
-        if(!next&&allowFallback&&e.status===404&&!refreshed&&platform&&attempt<2){
+        if(!next&&!approvedTransfer&&allowFallback&&e.status===404&&!refreshed&&platform&&attempt<2){
          refreshed=true;
          try{
           const timeout=AbortSignal.timeout(5500);

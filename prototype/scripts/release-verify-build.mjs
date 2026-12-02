@@ -1,4 +1,5 @@
 import {exportSource} from './source-archive.mjs';
+import {approvedCurseForgePublicBuildBackend} from '../desktop/curseforge-approved180.mjs';
 // Build and archive only. There is no publishing operation in this entry point.
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,statSync} from 'node:fs';
@@ -14,7 +15,7 @@ if(git('rev-parse','HEAD')!==sha||git('status','--porcelain'))throw Error('Expec
 const pkg=JSON.parse(readFileSync(join(root,'package.json')));
 if(!/^\d+\.\d+\.\d+$/.test(pkg.version))throw Error('Stable source version required');
 const channel=args.includes('--public')?'public':'local';
-if(channel==='public'&&!process.env.AMBER_CURSEFORGE_API_KEY?.trim())throw Error('Protected public-build configuration is missing');
+if(channel==='public')approvedCurseForgePublicBuildBackend();
 const run=(...a)=>execFileSync(process.execPath,[pnpm,...a],{cwd:root,stdio:'inherit'});
 run('install','--frozen-lockfile');run('exec','install-electron');
 const tests=pkg.scripts.test.replace(/^node --test /,'').split(' ');
