@@ -68,6 +68,12 @@ const mock = `
     if (scenario === 'cdn-http') return new Response('private-fixture', {status: 401});
     if (scenario === 'cdn-redirect') return Response.redirect('https://private-fixture.invalid' + url.pathname, 302);
     if (scenario === 'cdn-redirect-other-cdn') return Response.redirect('https://mediafilez.forgecdn.net' + url.pathname, 302);
+    if (scenario === 'cdn-redirect-lookalike') {
+      return Response.redirect('https://edge.forgecdn.net.private-fixture.invalid' + url.pathname + '?ticket=private-fixture', 302);
+    }
+    if (scenario === 'cdn-redirect-web') {
+      return new Response(null, {status: 302, headers: {Location: '//www.curseforge.com/private-fixture?ticket=private-fixture'}});
+    }
     if (scenario === 'cdn-redirect-port') return Response.redirect('https://edge.forgecdn.net:444' + url.pathname, 302);
     if (scenario === 'cdn-redirect-http') return Response.redirect('http://edge.forgecdn.net' + url.pathname, 302);
     if (scenario === 'cdn-redirect-path') return Response.redirect(new URL('/files/1234/57/private-fixture.jar', url), 302);
@@ -109,17 +115,19 @@ for (const [scenario, attempts, failure] of [
   ['same-file-redirect', 2, null],
   ['two-redirects', 3, null],
   ['redirect-limit', 3, 'CDN HTTP response: redirect limit exceeded'],
-  ['cdn-redirect', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused)'],
-  ['cdn-redirect-other-cdn', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused)'],
-  ['cdn-redirect-port', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused)'],
-  ['cdn-redirect-http', 1, 'CDN HTTP response: HTTP 302 (non-HTTPS redirect refused)'],
-  ['cdn-redirect-path', 1, 'CDN HTTP response: HTTP 302 (different file path refused)'],
-  ['cdn-redirect-credential', 1, 'CDN HTTP response: HTTP 302 (credential or fragment in redirect refused)'],
-  ['cdn-redirect-auth-query', 1, 'CDN HTTP response: HTTP 302 (credential or fragment in redirect refused)'],
-  ['cdn-redirect-userinfo', 1, 'CDN HTTP response: HTTP 302 (credential or fragment in redirect refused)'],
-  ['cdn-redirect-fragment', 1, 'CDN HTTP response: HTTP 302 (credential or fragment in redirect refused)'],
-  ['cdn-redirect-missing', 1, 'CDN HTTP response: HTTP 302 (missing redirect target)'],
-  ['cdn-redirect-invalid', 1, 'CDN HTTP response: HTTP 302 (invalid redirect target)'],
+  ['cdn-redirect', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=other same-file-path=yes form=absolute https=yes query=absent'],
+  ['cdn-redirect-other-cdn', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=legacy-cdn-candidate same-file-path=yes form=absolute https=yes query=absent'],
+  ['cdn-redirect-lookalike', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=other same-file-path=yes form=absolute https=yes query=present'],
+  ['cdn-redirect-web', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=official-website same-file-path=no form=network-relative https=yes query=present'],
+  ['cdn-redirect-port', 1, 'CDN HTTP response: HTTP 302 (cross-origin redirect refused); target=documented-edge same-file-path=yes form=absolute https=yes query=absent'],
+  ['cdn-redirect-http', 1, 'CDN HTTP response: HTTP 302 (non-HTTPS redirect refused); target=documented-edge same-file-path=yes form=absolute https=no query=absent'],
+  ['cdn-redirect-path', 1, 'CDN HTTP response: HTTP 302 (different file path refused); target=documented-edge same-file-path=no form=absolute https=yes query=absent'],
+  ['cdn-redirect-credential', 1, 'CDN HTTP response: HTTP 302 (credential or fragment in redirect refused); target=documented-edge same-file-path=yes form=query-relative https=yes query=present'],
+  ['cdn-redirect-auth-query', 1, 'CDN HTTP response: HTTP 302 (credential or fragment in redirect refused); target=documented-edge same-file-path=yes form=query-relative https=yes query=present'],
+  ['cdn-redirect-userinfo', 1, 'CDN HTTP response: HTTP 302 (credential or fragment in redirect refused); target=documented-edge same-file-path=yes form=absolute https=yes query=absent'],
+  ['cdn-redirect-fragment', 1, 'CDN HTTP response: HTTP 302 (credential or fragment in redirect refused); target=documented-edge same-file-path=yes form=absolute https=yes query=absent'],
+  ['cdn-redirect-missing', 1, 'CDN HTTP response: HTTP 302 (missing redirect target); form=missing'],
+  ['cdn-redirect-invalid', 1, 'CDN HTTP response: HTTP 302 (invalid redirect target); form=absolute target=invalid'],
   ['cdn-redirect-loop', 1, 'CDN HTTP response: redirect loop'],
   ['cdn-timeout', 1, 'CDN HTTP response: timeout'],
   ['cdn-tls', 1, 'CDN HTTP response: tls'],
@@ -143,6 +151,6 @@ for (const [scenario, attempts, failure] of [
     assert.equal(result.status, failure ? 1 : 0, result.stderr);
     assert.equal(result.stderr.trim(), failure ? 'CurseForge staging smoke failed at ' + failure + '.' : '');
     assert.match(result.stdout, new RegExp('^CDN attempts: ' + attempts + '$', 'm'));
-    assert.doesNotMatch(result.stdout + result.stderr, /test-key|private-fixture|edge\.forgecdn\.net|mediafilez\.forgecdn\.net/);
+    assert.doesNotMatch(result.stdout + result.stderr, /test-key|private-fixture|edge\.forgecdn\.net|mediafilez\.forgecdn\.net|www\.curseforge\.com|\/files\/|fixture\.jar/);
   });
 }
