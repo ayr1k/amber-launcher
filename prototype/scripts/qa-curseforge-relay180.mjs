@@ -173,9 +173,14 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
         }, instance);
         assert.equal(job?.state, 'done');
         const manifest = JSON.parse(await readFile(join(directory, 'content.json'), 'utf8'));
-        assert.match(manifest.transactionId, /^[0-9a-f-]{36}$/);
+        assert.match(manifest.updateId, /^[0-9a-f-]{36}$/);
         assert.ok(manifest.files.some(isExpected), 'The committed manifest is missing the selected version');
-        await assert.rejects(lstat(join(directory, 'content-transaction.json')), {code: 'ENOENT'});
+        const record = JSON.parse(await readFile(join(directory, 'content-updates', manifest.updateId, 'record.json'), 'utf8'));
+        assert.equal(record.id, manifest.updateId);
+        assert.equal(record.operation, 'install');
+        assert.equal(record.state, 'done');
+        assert.ok(record.next.some(isExpected), 'The managed install receipt is missing the selected version');
+        await assert.rejects(lstat(join(directory, 'content-update.json')), {code: 'ENOENT'});
         assert.ok(installed.some(row => isExpected(row) && row.managed === true && !row.missing),
           'The installed content list is missing the enabled selected version');
         const bytes = await readFile(join(directory, 'mods', file.fileName));
