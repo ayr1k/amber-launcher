@@ -81,10 +81,12 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
   const instance = '725008e3-1d6f-42ab-85df-f54401aad379';
   const directory = join(library, 'instances', instance), appDir = join(profile, 'application');
   const source = join(root, 'releases', '1.8.0', 'stages', product);
-  await mkdir(directory, {recursive: true});
+  await mkdir(join(directory, 'mods'), {recursive: true});
+  const versionMetadata = JSON.stringify({id: game, javaVersion: {majorVersion: 21}});
+  await writeFile(join(directory, 'version.json'), versionMetadata);
   await writeFile(join(profile, 'storage.json'), JSON.stringify({schema: 1, path: library, onboarded: true}));
   await writeFile(join(directory, 'instance.json'), JSON.stringify({schema: 1, id: instance, name: 'CurseForge Preview',
-    status: 'installed', game, loader, icon: 'grass', createdAt: new Date().toISOString()}));
+    status: 'installed', game, loader, icon: 'grass', metadataSha1: sha1(versionMetadata), createdAt: new Date().toISOString()}));
   await mkdir(appDir);
   for (const entry of ['desktop', 'dist', 'package.json']) await cp(join(source, entry), join(appDir, entry), {recursive: true});
   const bootstrap = join(appDir, 'desktop', 'bootstrap148.mjs');
