@@ -78,6 +78,8 @@ jobs:
           const apiOrigin = 'https://api.curseforge.com';
           // https://blog.curseforge.com/introducing-api-key-authentication-for-curseforge-file-downloads/
           const downloadOrigin = 'https://edge.forgecdn.net';
+          const maxDownloadRedirects = 2;
+          const redirectStatuses = new Set([301, 302, 303, 307, 308]);
           const userAgent = 'AMBER-CurseForge/1.8 (+https://amber.ayuki-ayr1k.com)';
           const minecraftGameId = 432;
           const maxFileBytes = 600_000_000;
@@ -100,23 +102,26 @@ jobs:
             return new SmokeFailure('network');
           }
 
-          async function get(url, headers, timeout) {
-            let response;
+          async function get(url, headers, signal) {
             try {
-              response = await fetch(url, {
+              return await fetch(url, {
                 method: 'GET',
                 headers: {'User-Agent': userAgent, 'Cache-Control': 'no-store', ...headers},
                 credentials: 'omit',
-                // Observe the status while refusing to follow any redirect.
+                // Every additional request must pass the explicit redirect policy.
                 redirect: 'manual',
                 cache: 'no-store',
-                signal: AbortSignal.timeout(timeout),
+                signal,
               });
             } catch (error) {
               throw transportFailure(error);
             }
+          }
+
+          function expectOK(response) {
             const {status} = response;
             if (status === 200) return response;
+            void response.body?.cancel().catch(() => {});
             if (!Number.isInteger(status) || status < 100 || status > 599) {
               throw new SmokeFailure('invalid HTTP status');
             }
@@ -127,7 +132,9 @@ jobs:
           async function api(path, params) {
             const url = new URL(apiOrigin + '/v1' + path);
             if (params) url.search = new URLSearchParams(params);
-            const response = await get(url, {Accept: 'application/json', 'x-api-key': key}, 20_000);
+            const response = expectOK(await get(
+              url, {Accept: 'application/json', 'x-api-key': key}, AbortSignal.timeout(20_000)
+            ));
             try {
               return (await response.json())?.data;
             } catch (error) {
@@ -152,6 +159,45 @@ jobs:
               throw new SmokeFailure('unsupported file path');
             }
             return url;
+          }
+
+          function redirectTarget(response, current, original) {
+            // Diagnostics describe the rejection without logging the Location or any of its parts.
+            const reject = reason => new SmokeFailure('HTTP ' + response.status + ' (' + reason + ')');
+            const location = response.headers.get('location');
+            if (!location?.trim()) throw reject('missing redirect target');
+            let target;
+            try {
+              target = new URL(location, current);
+            } catch {
+              throw reject('invalid redirect target');
+            }
+            if (target.protocol !== 'https:') throw reject('non-HTTPS redirect refused');
+            if (target.origin !== original.origin) throw reject('cross-origin redirect refused');
+            if (target.pathname !== original.pathname) throw reject('different file path refused');
+            if (target.username || target.password || target.href.includes('#') ||
+                [...target.searchParams.keys()].some(name => /^(?:(?:x[-_])?api[-_]?key|authorization|cookie)$/i.test(name))) {
+              throw reject('credential or fragment in redirect refused');
+            }
+            return target;
+          }
+
+          async function download(original) {
+            // The documented CDN origin and exact file path are pinned for every authenticated hop.
+            const headers = {Accept: 'application/octet-stream', 'x-api-key': key};
+            const signal = AbortSignal.timeout(180_000);
+            const visited = new Set([original.href]);
+            let current = original;
+            for (let redirects = 0; ; redirects += 1) {
+              const response = await get(current, headers, signal);
+              if (!redirectStatuses.has(response.status)) return expectOK(response);
+              void response.body?.cancel().catch(() => {});
+              if (redirects === maxDownloadRedirects) throw new SmokeFailure('redirect limit exceeded');
+              const target = redirectTarget(response, current, original);
+              if (visited.has(target.href)) throw new SmokeFailure('redirect loop');
+              visited.add(target.href);
+              current = target;
+            }
           }
 
           try {
@@ -184,7 +230,7 @@ jobs:
             stage = 'download URL validation';
             const url = officialDownloadURL(address);
             stage = 'CDN HTTP response';
-            const response = await get(url, {Accept: 'application/octet-stream', 'x-api-key': key}, 180_000);
+            const response = await download(url);
 
             stage = 'CDN body';
             if (!response.body) throw new SmokeFailure('missing response body');
