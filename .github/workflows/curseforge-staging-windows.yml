@@ -1,6 +1,8 @@
 name: CurseForge Windows staging acceptance
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       source_sha:
@@ -16,8 +18,34 @@ permissions:
   contents: read
 
 jobs:
+  offline-preview:
+    if: github.event_name == 'pull_request' && github.repository == 'ayr1k/amber-launcher' && github.head_ref == 'codex/1.8.0-curseforge-relay-review'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: prototype
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 11.25.0
+          package_json_file: prototype/package.json
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec install-electron
+      - run: node --test tests/curseforge-backend180.test.mjs
+      - run: node scripts/package-editions.mjs --stage-only amber ambere
+      - run: node scripts/qa-curseforge-relay180.mjs
+
   secret-scope:
-    if: inputs.preview_scope_approved && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.preview_scope_approved && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -33,7 +61,7 @@ jobs:
 
   preview:
     needs: secret-scope
-    if: inputs.preview_scope_approved && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.preview_scope_approved && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main'
     environment: amber-curseforge-staging
     runs-on: windows-latest
     timeout-minutes: 20

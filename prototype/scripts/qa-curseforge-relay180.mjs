@@ -50,6 +50,12 @@ function fixtureFetch(input, options) {
 // Run before the application's main module captures fetch. This bridge lives
 // only inside a disposable preview copy and cannot resolve any external origin.
 const bridge = `
+const {app, session} = require('electron');
+app.whenReady().then(() => {
+ session.defaultSession.webRequest.onBeforeRequest({urls: ['http://*/*', 'https://*/*']}, (_details, respond) => {
+  respond({cancel: true});
+ });
+});
 const nativeFetch = globalThis.fetch.bind(globalThis);
 const prefix = ${JSON.stringify(curseForgeBackendOrigin + curseForgeBackendPrefix)};
 const relay = process.env.AMBER_QA_RELAY_ORIGIN;
@@ -102,7 +108,6 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
     }
     assert.ok(page, 'The preview app did not open its main window');
     page.setDefaultTimeout(15000);
-    await page.route('https://**/*', route => route.abort());
     await page.waitForFunction(() => !!window.amberDesktop?.contentSearch);
     await page.evaluate(async () => {
       const api = window.amberDesktop;
@@ -115,7 +120,7 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
     await page.getByRole('combobox', {name: 'Content platform / 内容平台'}).click();
     await page.getByRole('option', {name: 'CurseForge', exact: true}).click();
     await page.getByPlaceholder('Type to find compatible content').fill('AppleSkin');
-    await page.locator('.store-results article').filter({has: page.getByRole('heading', {name: 'AppleSkin', exact: true})})
+    await page.locator('.store-results article').filter({hasText: 'AppleSkin'})
       .getByRole('button', {name: 'Compatible versions', exact: true}).click();
     phase = product + ' details and version';
     await page.locator('.project-detail').getByRole('heading', {name: /^AppleSkin/}).waitFor();
@@ -184,6 +189,6 @@ try {
   await main();
 } catch (error) {
   // Real staging output never includes upstream URLs, headers, errors or metadata.
-  console.error(live ? 'CurseForge staged Windows acceptance failed at ' + phase + '.' : phase + ': ' + error.message);
+  console.error(live ? 'CurseForge staged Windows acceptance failed at ' + phase + '.' : phase + ': ' + error.stack);
   process.exitCode = 1;
 }
