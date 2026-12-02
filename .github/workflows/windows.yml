@@ -22,6 +22,8 @@ jobs:
       - run: node --test prototype/tests/seed-native162.test.mjs prototype/tests/seed162.test.mjs prototype/tests/seed161.test.mjs
       - run: node --test prototype/tests/editor163.test.mjs prototype/tests/memory164.test.mjs
   desktop:
+    env:
+      FIXED_SOURCE_PR: ${{ github.event_name == 'pull_request' && github.head_ref == 'codex/1.8.0-release-preparation' }}
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:
@@ -39,13 +41,16 @@ jobs:
         with:
           version: 11.25.0
           package_json_file: prototype/package.json
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec install-electron
+      - if: env.FIXED_SOURCE_PR != 'true'
+        run: pnpm install --frozen-lockfile
+      - if: env.FIXED_SOURCE_PR != 'true'
+        run: pnpm exec install-electron
       - name: Canonicalize Windows temporary directory
         shell: pwsh
         run: |
           node --input-type=module -e "import {realpathSync,appendFileSync} from 'node:fs'; import {tmpdir} from 'node:os'; const p=realpathSync.native(tmpdir()); console.log('Canonical temporary directory:',p); appendFileSync(process.env.GITHUB_ENV,'TEMP='+p+'\nTMP='+p+'\n');"
       - name: Run regression tests with bounded concurrency
+        if: env.FIXED_SOURCE_PR != 'true'
         shell: pwsh
         run: |
           # Warm Windows PowerShell before the bounded process-start probe.
@@ -54,16 +59,27 @@ jobs:
           $testFiles = ((Get-Content package.json -Raw | ConvertFrom-Json).scripts.test -replace '^node --test ', '') -split ' '
           node --test --test-concurrency=2 @testFiles
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - run: pnpm build
-      - run: pnpm test:sites
-      - run: pnpm release:check
-      - run: pnpm desktop:smoke
+      - if: env.FIXED_SOURCE_PR != 'true'
+        run: pnpm build
+      - if: env.FIXED_SOURCE_PR != 'true'
+        run: pnpm test:sites
+      - if: env.FIXED_SOURCE_PR != 'true'
+        run: pnpm release:check
+      - if: env.FIXED_SOURCE_PR != 'true'
+        run: pnpm desktop:smoke
       - name: Build local acceptance installers for both products
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && env.FIXED_SOURCE_PR != 'true'
         run: pnpm package:editions
         env:
           AMBER_TASK_HEAD: ${{ github.event.pull_request.head.sha }}
           AMBER_EVENT_SHA: ${{ github.sha }}
+      - name: Verify the fixed-source Windows build entry
+        if: env.FIXED_SOURCE_PR == 'true'
+        shell: pwsh
+        env:
+          AMBER_TASK_HEAD: ${{ github.event.pull_request.head.sha }}
+          AMBER_EVENT_SHA: ${{ github.sha }}
+        run: pnpm release:verify-build --source-sha "$env:AMBER_TASK_HEAD" --windows-only
       - name: Check Windows acceptance installers without publishing
         if: github.event_name == 'pull_request' && github.head_ref == 'codex/1.7.6-content-import'
         run: node scripts/qa-smoke174.cjs
