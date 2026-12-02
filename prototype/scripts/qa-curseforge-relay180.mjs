@@ -100,6 +100,7 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
   phase = product + ' application startup';
   const app = await _electron.launch({executablePath,
     args: [appDir, '--qa-ui'], env, chromiumSandbox: true, timeout: 20000});
+  const child = app.process();
   try {
     let page;
     for (let i = 0; i < 150 && !page; i++) {
@@ -115,11 +116,13 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
     });
     await page.reload();
     assert.equal(await page.locator('.desktop-app').getAttribute('data-edition'), edition);
-    phase = product + ' search';
+    phase = product + ' open content';
     await page.locator('.primary-nav').getByRole('button', {name: /^(Downloads|Content download)$/}).click();
+    phase = product + ' choose content source';
     await page.getByRole('combobox', {name: 'Content platform / 内容平台'}).click();
     await page.getByRole('option', {name: 'CurseForge', exact: true}).click();
-    await page.getByPlaceholder('Type to find compatible content').fill('AppleSkin');
+    phase = product + ' search';
+    await page.locator('.store-search input').fill('AppleSkin');
     await page.locator('.store-results article').filter({hasText: 'AppleSkin'})
       .getByRole('button', {name: 'Compatible versions', exact: true}).click();
     phase = product + ' details and version';
@@ -147,7 +150,7 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
       await app.close().catch(() => {});
     };
     await Promise.race([shutdown(), pause(5000)]);
-    if (app.process().exitCode === null && app.process().signalCode === null) app.process().kill();
+    if (child.exitCode === null && child.signalCode === null) child.kill();
   }
 }
 
