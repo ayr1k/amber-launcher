@@ -103,11 +103,11 @@ jobs:
         run: Get-Content releases/*/*-Setup-x64.exe.sha256
       - name: Verify packaged startup and provenance
         run: node scripts/qa-smoke174.cjs
+        env:
+          AMBER_QA_OUTPUT: ${{ github.workspace }}/prototype/review174/packaged
       - name: Exercise both CurseForge content flows with the loopback relay and offline data
         if: github.event_name == 'pull_request' && github.head_ref == 'codex/1.8.0-curseforge-relay-review'
         run: node scripts/qa-curseforge-relay180.mjs
-        env:
-          AMBER_QA_OUTPUT: ${{ github.workspace }}/prototype/review174/packaged
       - name: Verify stable AmberLink installation from both settings pages
         if: (github.head_ref || github.ref_name) == 'codex/amberlink-official-mirror-180'
         run: node scripts/qa-amberlink-mirror180.mjs
