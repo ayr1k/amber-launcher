@@ -67,12 +67,14 @@ export function createCurseForgeCdnAdapter({apiKey,fetcher=fetch}){
 // download method. Nothing in the application mounts or enables this handler.
 export function createCurseForgeBackend({
   isEnabled, authorizeRequest, apiKey, openDownload, fetcher=fetch, clock=Date.now,
-  requestsPerMinute=60, requestsPerIdentity=12
+  requestOrigin=curseForgeBackendOrigin, requestsPerMinute=60, requestsPerIdentity=12
 }={}){
   if(typeof isEnabled!=='function'||typeof authorizeRequest!=='function'||typeof openDownload!=='function'||
      typeof apiKey!=='string'||!apiKey.trim()||![requestsPerMinute,requestsPerIdentity].every(n=>Number.isSafeInteger(n)&&n>0)){
     throw Error('CurseForge backend requires its service key, policy and quota');
   }
+  const origin = new URL(requestOrigin);
+  if (origin.protocol !== 'https:' || origin.origin !== requestOrigin) throw Error('Invalid CurseForge relay origin');
   let window=-1, total=0;
   const byIdentity=new Map();
   function takeQuota(identity, cost){
@@ -138,7 +140,7 @@ export function createCurseForgeBackend({
       if(!await isEnabled()) return unavailable(503);
       if(request.method!=='GET') return unavailable(405);
       const url=new URL(request.url);
-      if(url.origin!==curseForgeBackendOrigin||!url.pathname.startsWith(curseForgeBackendPrefix)||url.search.length>2048) return unavailable(404);
+      if(url.origin!==requestOrigin||!url.pathname.startsWith(curseForgeBackendPrefix)||url.search.length>2048) return unavailable(404);
       const path=url.pathname.slice(curseForgeBackendPrefix.length-1);
       const route=curseForgeBackendRoute(path,url.searchParams);
       if(!route) return unavailable(404);

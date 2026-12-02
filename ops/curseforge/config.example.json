@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "publicBase": null,
+  "authorization": {
+    "mode": null,
+    "reference": null,
+    "audiences": []
+  },
+  "limits": {
+    "perMinute": null,
+    "perAudience": null
+  }
+}

@@ -16,6 +16,8 @@ The current [CurseForge API terms](https://support.curseforge.com/support/soluti
 
 ## Production preflight
 
+The Linux, Nginx and systemd candidate is documented in [Production relay deployment](../ops/curseforge/README.md).
+
 Record the exact approved AMBER HTTPS base with the /api/curseforge/v1/ suffix and trailing slash. Record a public-safe reference for the maintainer-confirmed approval. Check the actual service, audience, region, egress and authenticated file delivery against that scope. Update the exact source pin in curseforge-approved180.mjs through a reviewed commit once that endpoint is established.
 
 The hosting adapter must mount createCurseForgeBackend with createCurseForgeCdnAdapter. It needs a server-only service key, an enable switch, trusted audience and region policy, and the approved global and per-identity limits. Use a trusted ingress or hosting context for the policy. The current desktop sends no application credential or user token to this service. Confirm that the approved policy can accept that request shape before deployment. Coordinate quotas across replicas when applicable. The production runtime owns the key and access to it.

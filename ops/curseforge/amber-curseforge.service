@@ -1,0 +1,24 @@
+[Unit]
+Description=AMBER CurseForge production relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=amber-curseforge
+Group=amber-cf-ingress
+WorkingDirectory=/opt/amber-curseforge/prototype
+ExecStart=/usr/bin/node /opt/amber-curseforge/prototype/worker/curseforge-production180.mjs /etc/amber-curseforge/config.json
+RuntimeDirectory=amber-curseforge
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStopSec=15s
+KillMode=control-group
