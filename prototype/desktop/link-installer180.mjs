@@ -4,43 +4,85 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
 
-const repo='ayr1k/amberLink', version='1.8.0';
-const prefix='https://github.com/'+repo+'/releases/download/v'+version+'/';
-const origins=new Set(['https://api.github.com','https://github.com','https://release-assets.githubusercontent.com','https://objects.githubusercontent.com']);
-const maxExe=512*1024*1024;
-async function readUrl(url,max,consume,fetcher){
- const signal=AbortSignal.timeout(120000);
- for(let count=0;count<5;count++){
-  const u=new URL(url);
-  if(!origins.has(u.origin)||u.username||u.password)throw Error('Untrusted release server');
-  const r=await fetcher(u,{redirect:'manual',signal,headers:{'User-Agent':'AmberLink-setup'}});
-  if([301,302,303,307,308].includes(r.status)){await r.body?.cancel();url=new URL(r.headers.get('location'),u);continue;}
-  if(!r.ok||!r.body){await r.body?.cancel();throw Error('官方发行包暂不可用 / Official release unavailable');}
-  let size=0;for await(const chunk of r.body){size+=chunk.length;if(size>max)throw Error('Download exceeds limit');await consume(chunk);}
-  return size;
+const version='1.8.0',mirrorOrigin='https://amber.ayuki-ayr1k.com';
+const indexPath='/mirror/v1/index.json',versionPath='/mirror/v1/amberlink/'+version+'/';
+const mirrorRepo='ayr1k/amberLink',maxIndex=1024*1024,maxCompatibility=64000,maxExe=512*1024*1024;
+const sha256=/^[a-f0-9]{64}$/;
+const installerName='AmberLink-'+version+'-Setup-x64.exe';
+// Verified AmberLink 1.8.0 Windows Release asset. The EXE has no Authenticode signature.
+const installerSha256='0e6dc561c4fb7aa8171ca43f02efa7fa47be3e3fd0c9c7dbce7ea74576ab7c11';
+
+async function readMirror(path,max,consume,fetcher){
+ let response;
+ try{
+  response=await fetcher(new URL(path,mirrorOrigin),{
+   redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(120000),
+   headers:{'User-Agent':'AmberLink-setup'},
+  });
+ }catch{throw Error('Official AmberLink mirror unavailable');}
+ if(response.status!==200||response.redirected||!response.body){
+  await response.body?.cancel();
+  throw Error('Official AmberLink mirror unavailable');
  }
- throw Error('Release redirect limit');
+ let size=0;
+ for await(const chunk of response.body){
+  size+=chunk.byteLength;
+  if(size>max)throw Error('Download exceeds limit');
+  await consume(chunk);
+ }
+ return size;
 }
-async function json(url,max,fetcher,expected){
- const chunks=[];const len=await readUrl(url,max,c=>chunks.push(c),fetcher);const bytes=Buffer.concat(chunks);
- if(expected&&(expected.size!==len||'sha256:'+createHash('sha256').update(bytes).digest('hex')!==expected.digest))throw Error('Compatibility checksum mismatch');
+async function mirrorJson(path,max,fetcher,expected){
+ const chunks=[];
+ const size=await readMirror(path,max,chunk=>chunks.push(chunk),fetcher);
+ const bytes=Buffer.concat(chunks,size);
+ if(expected&&(expected.size!==size||createHash('sha256').update(bytes).digest('hex')!==expected.sha256)){
+  throw Error('Compatibility checksum mismatch');
+ }
  return JSON.parse(bytes.toString('utf8'));
 }
-export async function getLinkInstaller(dir,progress,fetcher=fetch){
- const release=await json('https://api.github.com/repos/'+repo+'/releases/tags/v'+version,1024*1024,fetcher);
- if(release.tag_name!=='v'+version||release.draft!==false||release.prerelease!==false)throw Error('Expected stable AmberLink release');
- function asset(name,maximum){
-  const found=release.assets.filter(a=>a.name===name);
-  const a=found[0];if(found.length!==1||a.browser_download_url!==prefix+name||!/^sha256:[a-f0-9]{64}$/.test(a.digest)||!Number.isSafeInteger(a.size)||a.size<1||a.size>maximum)throw Error('Invalid official release metadata');
-  return a;
+function mirrorAsset(asset,name,maximum){
+ const path=versionPath+name;
+ if(asset?.path!==path||!Number.isSafeInteger(asset.size)||asset.size<1||asset.size>maximum||
+    typeof asset.sha256!=='string'||!sha256.test(asset.sha256)){
+  throw Error('Invalid official AmberLink mirror metadata');
  }
- const manifest=asset('compatibility.json',16384);
- const compat=await json(manifest.browser_download_url,manifest.size,fetcher,manifest);
- const name='AmberLink-'+version+'-Setup-x64.exe',exe=asset(name,maxExe),file=compat.files?.windows;
- if(compat.schema!==1||compat.protocol!==1||compat.launcherMajor!==1||!Number.isInteger(compat.launcherMinMinor)||compat.launcherMinMinor>8||compat.version!==version||compat.channel!=='stable'||file?.name!==name||'sha256:'+file.sha256!==exe.digest||file.size!==exe.size)throw Error('Incompatible AmberLink release');
- const path=join(dir,name),fd=await open(path,'wx',0o600),hash=createHash('sha256');let bytes=0;
- try{await readUrl(exe.browser_download_url,exe.size,async c=>{await fd.writeFile(c);hash.update(c);bytes+=c.length;progress(Math.floor(100*bytes/exe.size));},fetcher);}finally{await fd.close();}
- if(bytes!==exe.size||'sha256:'+hash.digest('hex')!==exe.digest)throw Error('安装包校验失败 / Installer checksum mismatch');
+ return {path,size:asset.size,sha256:asset.sha256};
+}
+export async function getLinkInstaller(dir,progress,fetcher=fetch){
+ const index=await mirrorJson(indexPath,maxIndex,fetcher);
+ if(index?.schema!==1)throw Error('Invalid official AmberLink mirror metadata');
+ const product=index.products?.AmberLink,entry=product?.versions?.[version];
+ if(!product||!entry)throw Error('Official AmberLink mirror unavailable');
+ if(product.repo!==mirrorRepo)throw Error('Invalid official AmberLink mirror metadata');
+ const manifest=mirrorAsset(entry.compatibility,'compatibility.json',maxCompatibility);
+ const exe=mirrorAsset(entry.files?.[installerName],installerName,maxExe);
+ if(exe.sha256!==installerSha256)throw Error('Installer checksum differs from the reviewed release');
+ const compatible=await mirrorJson(manifest.path,manifest.size,fetcher,manifest),windows=compatible?.files?.windows;
+ if(compatible?.schema!==1||compatible.channel!=='stable'||compatible.version!==version||
+    compatible.protocol!==1||compatible.launcherMajor!==1||!Number.isInteger(compatible.launcherMinMinor)||
+    compatible.launcherMinMinor<0||compatible.launcherMinMinor>8||
+    windows?.name!==installerName||windows.size!==exe.size||windows.sha256!==exe.sha256){
+  throw Error('Incompatible AmberLink release');
+ }
+ const path=join(dir,installerName),fd=await open(path,'wx',0o600),hash=createHash('sha256');
+ let size=0;
+ try{
+  try{
+   await readMirror(exe.path,exe.size,async chunk=>{
+    await fd.writeFile(chunk);
+    hash.update(chunk);
+    size+=chunk.byteLength;
+    progress(Math.floor(100*size/exe.size));
+   },fetcher);
+  }finally{await fd.close();}
+  if(size!==exe.size||hash.digest('hex')!==exe.sha256){
+   throw Error('安装包校验失败 / Installer checksum mismatch');
+  }
+ }catch(error){
+  await rm(path,{force:true}).catch(()=>{});
+  throw error;
+ }
  return path;
 }
 const candidate={size:161770512,sha256:'81c3ae82b59c3f8e16f3034caa7c502c35226ee433d9eb48c63c0007ff82f2dd'};
