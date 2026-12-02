@@ -19,7 +19,7 @@ jobs:
         with: {node-version: '24.22.3', package-manager-cache: false}
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
         with: {version: '11.25.0', package_json_file: prototype/package.json}
-      - name: Check public build environment before injecting a key
+      - name: Check public build environment before configuring CurseForge
         if: inputs.public_channel
         shell: pwsh
         run: |
@@ -40,14 +40,14 @@ jobs:
         env:
           EXPECTED_SHA: ${{ inputs.source_sha }}
           PUBLIC_CHANNEL: ${{ inputs.public_channel }}
-          CLIENT_KEY_DISTRIBUTION_APPROVED: ${{ vars.AMBER_CURSEFORGE_CLIENT_DISTRIBUTION_APPROVED }}
-          AMBER_CURSEFORGE_API_KEY: ${{ (inputs.public_channel && vars.AMBER_CURSEFORGE_CLIENT_DISTRIBUTION_APPROVED == 'true') && secrets.AMBER_CURSEFORGE_DISTRIBUTABLE_CLIENT_KEY || '' }}
+          AMBER_CURSEFORGE_APPROVED_API_BASE: ${{ inputs.public_channel && vars.AMBER_CURSEFORGE_APPROVED_API_BASE || '' }}
+          AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID: ${{ inputs.public_channel && vars.AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID || '' }}
         run: |
           if ($env:EXPECTED_SHA -ne $env:GITHUB_SHA) {throw 'Workflow/source SHA mismatch'}
           $flags=@('--source-sha',$env:EXPECTED_SHA)
           if ($env:PUBLIC_CHANNEL -eq 'true') {
-            if ($env:CLIENT_KEY_DISTRIBUTION_APPROVED -ne 'true' -or [string]::IsNullOrWhiteSpace($env:AMBER_CURSEFORGE_API_KEY)) {
-              throw 'Public packaging needs documented client distribution approval and the dedicated environment key.'
+            if ([string]::IsNullOrWhiteSpace($env:AMBER_CURSEFORGE_APPROVED_API_BASE) -or [string]::IsNullOrWhiteSpace($env:AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID)) {
+              throw 'Public packaging needs a maintainer-owned backend and documented CurseForge authorization.'
             }
             $flags+='--public'
           }

@@ -10,7 +10,7 @@ if(EDITION!=='amber')throw Error('This is already an edition export; use pnpm re
 const source=join(root,'releases',`AMBER-${pkg.version}-github-source`),target=join(root,'releases',`AmberE-${pkg.version}-workspace`),app=join(target,'prototype'),stage=join(root,'releases',pkg.version,'stages/AmberE');
 try{await access(target);throw Error('Edition export exists; preserve it before regenerating.');}catch(e){if(e.code!=='ENOENT')throw e;}
 await access(join(stage,'desktop/edition.mjs'));await cp(source,target,{recursive:true});await unlink(join(target,'SOURCE-MANIFEST.json'));
-for(const folder of ['desktop','public','build'])await cp(join(stage,folder),join(app,folder),{recursive:true,filter:path=>!path.endsWith('curseforge-build-key.json')});
+for(const folder of ['desktop','public','build'])await cp(join(stage,folder),join(app,folder),{recursive:true,filter:path=>!path.endsWith('curseforge-build-key.json')&&!path.endsWith('curseforge-approved-backend.json')});
 await unlink(join(app,'desktop/microsoft-skin150.mjs')).catch(e=>{if(e.code!=='ENOENT')throw e;});
 // Retain shared mock coverage without restoring Microsoft's bridge to the product.
 const microsoftSkinFixture=await readFile(join(root,'desktop/microsoft-skin150.mjs'),'utf8');

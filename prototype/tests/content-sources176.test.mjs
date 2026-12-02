@@ -375,3 +375,35 @@ test('an exact CurseForge preview supplies a temporary approval, without saving 
   assert.equal(apiCalls, 4);
   assert.equal(fileCalls, 2);
 });
+
+
+test('approved CurseForge metadata keeps credentials off the client route and preserves author gating', async () => {
+ const {approvedCurseForgeMetadataURL}=await import('../desktop/curseforge-approved180.mjs');
+ const {officialFetch}=await import('../desktop/download.mjs');
+ const base='https://amber-relay.invalid/api/curseforge/v1/';
+ const fields=['AMBER_CURSEFORGE_APPROVED_API_BASE','AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID','AMBER_CURSEFORGE_API_KEY'];
+ const prior=fields.map(key=>process.env[key]);
+ const metadata='https://api.curseforge.com/v1/mods/123/files/456';
+ assert.equal(approvedCurseForgeMetadataURL(metadata,{}),null);
+ assert.throws(()=>approvedCurseForgeMetadataURL(metadata,{[fields[0]]:base}),/approved/);
+ try {
+  process.env[fields[0]]=base;
+  process.env[fields[1]]='nonsecret-fixture-only';
+  process.env[fields[2]]='local-unit-test-only';
+  assert.throws(()=>approvedCurseForgeMetadataURL(metadata+'?apiKey=invalid'),/Unsupported/);
+  assert.throws(()=>approvedCurseForgeMetadataURL('https://api.curseforge.com/v1/fingerprints'),/Unsupported/);
+  const calls=[];
+  const upstreamResponse=(url,options)=>{calls.push([url,options]);return Promise.resolve(new Response('{}'));};
+  await officialFetch(metadata,{headers:{Authorization:'fixture-only','x-api-key':'fixture-only'},fetcher:upstreamResponse});
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][0],base+'mods/123/files/456');
+  assert.equal(calls[0][1].redirect,'manual');
+  assert.equal(calls[0][1].credentials,'omit');
+  assert.deepEqual([...new Headers(calls[0][1].headers).keys()],['accept']);
+  await assert.rejects(officialFetch(metadata,{fetcher:async()=>new Response('',{status:302,headers:{Location:'https://api.curseforge.com/'}})}),/request failed/);
+  const file='https://edge.forgecdn.net/files/123/456/example.jar';
+  await assert.rejects(officialFetch(file,{publicFile:true,fetcher:upstreamResponse}),/authorization/);
+ } finally {
+  for (const [i,key] of fields.entries()) if(prior[i]===undefined) delete process.env[key]; else process.env[key]=prior[i];
+ }
+});
