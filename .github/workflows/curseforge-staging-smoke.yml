@@ -1,10 +1,14 @@
-name: CurseForge staging smoke
+name: CurseForge staging upstream smoke
 
 on:
   workflow_dispatch:
     inputs:
       run_live:
         description: Run the approved, read-only CurseForge staging smoke
+        type: boolean
+        default: false
+      cdn_use_approved:
+        description: Confirm the recorded provider authorization covers AMBER staging CDN authentication
         type: boolean
         default: false
       project_slug:
@@ -28,9 +32,14 @@ jobs:
     steps:
       - name: Reject a same-name secret outside the staging environment
         env:
+          CDN_USE_APPROVED: ${{ inputs.cdn_use_approved }}
           # This job has no environment. Only the boolean reaches the runner.
           STAGING_SECRET_ABSENT: ${{ secrets.AMBER_CURSEFORGE_STAGING_SERVICE_KEY_180 == '' }}
         run: |
+          if [[ "$CDN_USE_APPROVED" != true ]]; then
+            echo 'Recorded provider authorization must cover staging CDN authentication.'
+            exit 1
+          fi
           if [[ "$STAGING_SECRET_ABSENT" != true ]]; then
             echo 'The staging Secret name is already in use outside the staging environment.'
             exit 1
@@ -43,7 +52,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Check the authorized project, version, and download
+      - name: Check upstream connectivity for an authorized project, version, and download
         env:
           STAGING_KEY: ${{ secrets.AMBER_CURSEFORGE_STAGING_SERVICE_KEY_180 }}
           PROJECT_SLUG: ${{ inputs.project_slug }}
@@ -67,7 +76,8 @@ jobs:
           }
 
           const apiOrigin = 'https://api.curseforge.com';
-          const downloadOrigins = new Set(['https://edge.forgecdn.net', 'https://mediafilez.forgecdn.net']);
+          // https://blog.curseforge.com/introducing-api-key-authentication-for-curseforge-file-downloads/
+          const downloadOrigin = 'https://edge.forgecdn.net';
           const userAgent = 'AMBER-CurseForge/1.8 (+https://amber.ayuki-ayr1k.com)';
           const minecraftGameId = 432;
           const maxFileBytes = 600_000_000;
@@ -120,10 +130,11 @@ jobs:
 
             stage = 'official download';
             const url = new URL(await api(filePath + '/download-url'));
-            if (!downloadOrigins.has(url.origin) || url.username || url.password || url.hash) {
-              throw new Error('Download origin is outside the official allowlist');
+            if (url.origin !== downloadOrigin || url.username || url.password || url.search ||
+                url.hash || !/^\/files\/[0-9]+\/[0-9]+\/[^/]+$/.test(url.pathname)) {
+              throw new Error('Download URL is outside the official file route');
             }
-            const response = await get(url, {Accept: 'application/octet-stream'}, 180_000);
+            const response = await get(url, {Accept: 'application/octet-stream', 'x-api-key': key}, 180_000);
             const hash = createHash('sha1');
             let length = 0;
             for await (const chunk of response.body) {
@@ -136,7 +147,7 @@ jobs:
             if (length !== file.fileLength || hash.digest('hex') !== expectedHash.toLowerCase()) {
               throw new Error('Download differs from the provider metadata');
             }
-            console.log('CurseForge staging search, author permission, version, download and checksum passed.');
+            console.log('CurseForge upstream search, author permission, version, authenticated download and checksum passed.');
           } catch {
             // Upstream errors can contain URLs or provider metadata.
             console.error('CurseForge staging smoke failed at ' + stage + '.');
