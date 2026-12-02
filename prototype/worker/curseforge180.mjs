@@ -4,7 +4,7 @@ import {readContentJson} from '../desktop/content-sources176.mjs';
 import {curseForgeFileURL} from '../desktop/curseforge-delivery176.mjs';
 import {CurseForgeCdnError,officialCurseForgeCdnURL,openCurseForgeCdn} from './curseforge-cdn180.mjs';
 
-export const curseForgeServiceUserAgent = 'AMBER-CurseForge/1.8';
+export const curseForgeServiceUserAgent = 'AMBER-CurseForge/1.8 (+https://amber.ayuki-ayr1k.com)';
 const fileLimit = 600_000_000;
 const noStore = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const unavailable = status => new Response(null,{status,headers:noStore});

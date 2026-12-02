@@ -1,0 +1,63 @@
+name: CurseForge Windows staging acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed main commit to build and test
+        type: string
+        required: true
+      preview_scope_approved:
+        description: Confirm the staging grant covers the Windows runner egress, audience and AppleSkin preview
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scope:
+    if: inputs.preview_scope_approved && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require the exact reviewed source and an environment-only service key
+        env:
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+          STAGING_SECRET_ABSENT: ${{ secrets.AMBER_CURSEFORGE_STAGING_SERVICE_KEY_180 == '' }}
+        run: |
+          if [[ "$EXPECTED_SHA" != "$GITHUB_SHA" || "$STAGING_SECRET_ABSENT" != true ]]; then
+            echo 'The reviewed source SHA or staging secret scope does not match.'
+            exit 1
+          fi
+
+  preview:
+    needs: secret-scope
+    if: inputs.preview_scope_approved && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main'
+    environment: amber-curseforge-staging
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: prototype
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 11.25.0
+          package_json_file: prototype/package.json
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec install-electron
+      - run: node scripts/package-editions.mjs --stage-only amber ambere
+      - name: Verify AppleSkin through each preview's content UI and install workflow
+        env:
+          STAGING_KEY: ${{ secrets.AMBER_CURSEFORGE_STAGING_SERVICE_KEY_180 }}
+          AMBER_CURSEFORGE_PREVIEW_AUTHORIZED: 'yes'
+        run: node scripts/qa-curseforge-relay180.mjs --live

@@ -8,6 +8,7 @@ import {test} from 'node:test';
 import {CurseForge141} from '../desktop/curseforge141.mjs';
 import {download} from '../desktop/download.mjs';
 import {createCurseForgeBackend,createCurseForgeCdnAdapter,curseForgeServiceUserAgent} from '../worker/curseforge180.mjs';
+import {startCurseForgeStagingRelay} from '../worker/curseforge-staging-relay180.mjs';
 
 const base = 'https://amber-relay.invalid/api/curseforge/v1/';
 const api = 'https://api.curseforge.com/v1/';
@@ -21,6 +22,56 @@ const asset = {id:456,gameId:432,modId:123,isAvailable:true,displayName:'Fixture
   downloadUrl:tokenizedEdge,fileLength:bytes.length,hashes:[{algo:1,value:hash}],gameVersions:['1.21.1','Fabric']};
 const context = {identity:'fixture-trusted-client',region:'fixture-region',allowed:true};
 const fileRoute = 'mods/123/files/456/content';
+
+test('isolated staging uses a real loopback listener and admits only its approved file',async t=>{
+  const id=248787, fileId=7854442, projectPath='/v1/mods/'+id;
+  const scopedProject={...project,id,name:'AppleSkin'};
+  const scopedFile={...asset,id:fileId,modId:id,downloadUrl:edge};
+  const seen=[];
+  const key='fixture-only-server-key';
+  const relay=await startCurseForgeStagingRelay({
+    apiKey:key,
+    async fetcher(input,options){
+      const url=new URL(input);
+      const headers=new Headers(options.headers);
+      seen.push(url.origin==='https://api.curseforge.com'?url.pathname:url.origin);
+      assert.equal(headers.get('x-api-key'),url.href===handoff?null:key);
+      for(const name of ['x-amber-preview-session','authorization','cookie','x-forwarded-for']){
+        assert.equal(headers.has(name),false);
+      }
+      if(url.href===handoff) return new Response(bytes);
+      if(url.href===edge) return Response.redirect(handoff,302);
+      assert.equal(url.origin,'https://api.curseforge.com');
+      if(url.pathname==='/v1/mods/search') return Response.json({data:[scopedProject],pagination:{totalCount:1}});
+      if(url.pathname===projectPath) return Response.json({data:scopedProject});
+      if(url.pathname===projectPath+'/files') return Response.json({data:[scopedFile]});
+      if(url.pathname===projectPath+'/files/'+fileId) return Response.json({data:scopedFile});
+      if(url.pathname===projectPath+'/files/'+fileId+'/download-url') return Response.json({data:edge});
+      assert.fail('unexpected upstream path');
+    },
+  });
+  t.after(()=>relay.close());
+  const local=new URL('/api/curseforge/v1/',relay.origin);
+  const transfer=`mods/${id}/files/${fileId}/content`;
+  assert.equal(new URL(relay.origin).hostname,'127.0.0.1');
+  assert.equal((await fetch(new URL(transfer,local))).status,403);
+  assert.equal((await fetch(new URL('mods/search?gameId=432&searchFilter=other',local),{headers:relay.headers})).status,404);
+  assert.equal((await fetch(new URL(`mods/${id}/files/1/content`,local),{headers:relay.headers})).status,404);
+  assert.deepEqual(seen,[]);
+
+  const request=route=>fetch(new URL(route,local),{
+    headers:{...relay.headers,Authorization:'incoming-fixture',Cookie:'incoming-fixture','X-Forwarded-For':'incoming-fixture'},
+  });
+  assert.equal((await (await request('mods/search?gameId=432&searchFilter=AppleSkin')).json()).data[0].id,id);
+  assert.equal((await (await request(`mods/${id}`)).json()).data.id,id);
+  assert.equal((await (await request(`mods/${id}/files`)).json()).data[0].id,fileId);
+  const response=await request(transfer);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(createHash('sha1').update(Buffer.from(await response.arrayBuffer())).digest('hex'),hash);
+  assert.deepEqual(seen,['/v1/mods/search',projectPath,projectPath+'/files',projectPath,projectPath+'/files/'+fileId,
+    projectPath+'/files/'+fileId+'/download-url',new URL(edge).origin,new URL(handoff).origin]);
+});
 
 function fixture(changes={}){
   const seen = {api:[],client:[],cdn:[]};
