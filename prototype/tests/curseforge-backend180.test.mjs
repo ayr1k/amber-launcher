@@ -9,8 +9,9 @@ import {CurseForge141} from '../desktop/curseforge141.mjs';
 import {download} from '../desktop/download.mjs';
 import {createCurseForgeBackend,createCurseForgeCdnAdapter,curseForgeServiceUserAgent} from '../worker/curseforge180.mjs';
 import {startCurseForgeStagingRelay} from '../worker/curseforge-staging-relay180.mjs';
+import {curseForgeBackendOrigin, curseForgeBackendPrefix} from '../desktop/curseforge-approved180.mjs';
 
-const base = 'https://amber-relay.invalid/api/curseforge/v1/';
+const base = curseForgeBackendOrigin + curseForgeBackendPrefix;
 const api = 'https://api.curseforge.com/v1/';
 const edge = 'https://edge.forgecdn.net/files/123/456/fixture.jar';
 const handoff = 'https://mediafilez.forgecdn.net'+new URL(edge).pathname;
