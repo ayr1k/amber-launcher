@@ -96,15 +96,13 @@ jobs:
             prototype/releases/*/*-Setup-x64.exe.provenance.json
           retention-days: 30
           if-no-files-found: error
-      - name: Build existing main platform artifacts
+      - name: Build main verification artifacts without credentials
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: pnpm package:all --public
-        env:
-          AMBER_CURSEFORGE_API_KEY: ${{ secrets.AMBER_CURSEFORGE_API_KEY }}
+        run: pnpm package:all
       - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: amber-all-platforms
+          name: amber-main-verification
           path: |
             prototype/releases/*/*-Setup-x64.exe
             prototype/releases/*/*.zip

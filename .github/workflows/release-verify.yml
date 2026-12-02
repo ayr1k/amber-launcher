@@ -24,11 +24,17 @@ jobs:
         env:
           EXPECTED_SHA: ${{ inputs.source_sha }}
           PUBLIC_CHANNEL: ${{ inputs.public_channel }}
-          AMBER_CURSEFORGE_API_KEY: ${{ inputs.public_channel && secrets.AMBER_CURSEFORGE_API_KEY || '' }}
+          CLIENT_KEY_DISTRIBUTION_APPROVED: ${{ vars.AMBER_CURSEFORGE_CLIENT_DISTRIBUTION_APPROVED }}
+          AMBER_CURSEFORGE_API_KEY: ${{ (inputs.public_channel && vars.AMBER_CURSEFORGE_CLIENT_DISTRIBUTION_APPROVED == 'true') && secrets.AMBER_CURSEFORGE_DISTRIBUTABLE_CLIENT_KEY || '' }}
         run: |
           if ($env:EXPECTED_SHA -ne $env:GITHUB_SHA) {throw 'Workflow/source SHA mismatch'}
           $flags=@('--source-sha',$env:EXPECTED_SHA)
-          if ($env:PUBLIC_CHANNEL -eq 'true') {$flags+='--public'}
+          if ($env:PUBLIC_CHANNEL -eq 'true') {
+            if ($env:CLIENT_KEY_DISTRIBUTION_APPROVED -ne 'true' -or [string]::IsNullOrWhiteSpace($env:AMBER_CURSEFORGE_API_KEY)) {
+              throw 'Public packaging needs documented client distribution approval and the dedicated environment key.'
+            }
+            $flags+='--public'
+          }
           pnpm release:verify-build @flags
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
