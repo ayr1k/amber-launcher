@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {access,mkdir,mkdtemp,readFile,realpath,rm,writeFile} from 'node:fs/promises';
+import {access,cp,mkdir,mkdtemp,readFile,realpath,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {_electron} from 'playwright-core';
@@ -56,10 +56,18 @@ try{
   const profile=join(temp,product),local=join(profile,'local'),game=join(profile,'game'),receipt=join(profile,'installed.txt');
   await mkdir(local,{recursive:true});await mkdir(game);
   await writeFile(join(profile,'storage.json'),JSON.stringify({schema:1,path:game,onboarded:true}));
+  // Instrument only a disposable copy of the unpacked application for the fixture digest.
+  const bundle=join(profile,'application');
+  await cp(resolve('releases',version,product,'win-unpacked'),bundle,{recursive:true});
+  const modulePath=join(bundle,'resources','app','desktop','link-installer180.mjs');
+  const source=await readFile(modulePath,'utf8');
+  const pin=/^const installerSha256='[a-f0-9]{64}';$/m;
+  assert.match(source,pin);
+  await writeFile(modulePath,source.replace(pin,"const installerSha256='"+exe.sha256+"';"));
   const env={...process.env,AMBER_SMOKE_ROOT:profile,LOCALAPPDATA:local,AMBERLINK_TEST_RECEIPT:receipt};
   delete env.ELECTRON_RUN_AS_NODE;
   const app=await _electron.launch({
-   executablePath:resolve('releases',version,product,'win-unpacked',product+'.exe'),args:['--qa-ui'],env,chromiumSandbox:true,
+   executablePath:join(bundle,product+'.exe'),args:['--qa-ui'],env,chromiumSandbox:true,
   });
   try{
    let page;

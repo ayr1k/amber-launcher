@@ -11,9 +11,16 @@ const releasePath='/mirror/v1/amberlink/1.8.0/',name='AmberLink-1.8.0-Setup-x64.
 const manifestPath=releasePath+'compatibility.json',installerPath=releasePath+name;
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const exe=Buffer.from('MZ acceptance fixture');
-function fixture({editIndex=()=>{},editManifest=()=>{},compatibilityBytes,installerBytes=exe,redirectAt}={}){
+const source=await readFile(new URL('../desktop/link-installer180.mjs',import.meta.url),'utf8');
+const pin=/^const installerSha256='[a-f0-9]{64}';$/m;
+assert.match(source,pin);
+const fixtureSource=source.replace(pin,"const installerSha256='"+hash(exe)+"';");
+const {getLinkInstaller:getFixtureInstaller}=await import(
+ 'data:text/javascript;base64,'+Buffer.from(fixtureSource).toString('base64')
+);
+function fixture({editIndex=()=>{},editManifest=()=>{},compatibilityBytes,releasedBytes=exe,installerBytes=releasedBytes,redirectAt}={}){
  const record=(path,bytes)=>({path,size:bytes.length,sha256:hash(bytes)});
- const winRecord=record(installerPath,exe);
+ const winRecord=record(installerPath,releasedBytes);
  const compat={schema:1,protocol:1,launcherMajor:1,launcherMinMinor:8,version:'1.8.0',channel:'stable',
   files:{windows:{name,size:winRecord.size,sha256:winRecord.sha256}}};
  editManifest(compat);
@@ -45,7 +52,7 @@ async function directory(t){
 
 test('downloads the exact stable Windows installer through the anonymous official mirror',async t=>{
  const dir=await directory(t),progress=[],{fetcher,seen}=fixture();
- assert.deepEqual(await readFile(await getLinkInstaller(dir,n=>progress.push(n),fetcher)),exe);
+ assert.deepEqual(await readFile(await getFixtureInstaller(dir,n=>progress.push(n),fetcher)),exe);
  assert.deepEqual(seen,[indexPath,manifestPath,installerPath]);
  assert.equal(progress.at(-1),100);
 });
@@ -74,8 +81,17 @@ test('fails closed on missing stable mirror, foreign paths, corrupt metadata and
  ];
  for(const [scenario,expected,requests] of scenarios){
   const {fetcher,seen}=fixture(scenario);
-  await assert.rejects(getLinkInstaller(dir,()=>{},fetcher),expected);
+  await assert.rejects(getFixtureInstaller(dir,()=>{},fetcher),expected);
   assert.equal(seen.length,requests);
   assert.deepEqual(await readdir(dir),[]);
  }
+});
+
+test('refuses a self-consistent mirror replacement before fetching the manifest or EXE',async t=>{
+ const dir=await directory(t);
+ const replacement=Buffer.from('MZ replacement controlled by the mirror');
+ const {fetcher,seen}=fixture({releasedBytes:replacement});
+ await assert.rejects(getLinkInstaller(dir,()=>{},fetcher),/Installer checksum differs from the reviewed release/);
+ assert.deepEqual(seen,[indexPath]);
+ assert.deepEqual(await readdir(dir),[]);
 });

@@ -9,6 +9,8 @@ const indexPath='/mirror/v1/index.json',versionPath='/mirror/v1/amberlink/'+vers
 const mirrorRepo='ayr1k/amberLink',maxIndex=1024*1024,maxCompatibility=64000,maxExe=512*1024*1024;
 const sha256=/^[a-f0-9]{64}$/;
 const installerName='AmberLink-'+version+'-Setup-x64.exe';
+// Verified AmberLink 1.8.0 Windows Release asset. The EXE has no Authenticode signature.
+const installerSha256='0e6dc561c4fb7aa8171ca43f02efa7fa47be3e3fd0c9c7dbce7ea74576ab7c11';
 
 async function readMirror(path,max,consume,fetcher){
  let response;
@@ -55,6 +57,7 @@ export async function getLinkInstaller(dir,progress,fetcher=fetch){
  if(product.repo!==mirrorRepo)throw Error('Invalid official AmberLink mirror metadata');
  const manifest=mirrorAsset(entry.compatibility,'compatibility.json',maxCompatibility);
  const exe=mirrorAsset(entry.files?.[installerName],installerName,maxExe);
+ if(exe.sha256!==installerSha256)throw Error('Installer checksum differs from the reviewed release');
  const compatible=await mirrorJson(manifest.path,manifest.size,fetcher,manifest),windows=compatible?.files?.windows;
  if(compatible?.schema!==1||compatible.channel!=='stable'||compatible.version!==version||
     compatible.protocol!==1||compatible.launcherMajor!==1||!Number.isInteger(compatible.launcherMinMinor)||
