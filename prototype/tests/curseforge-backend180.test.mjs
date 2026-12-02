@@ -135,6 +135,16 @@ test('service accepts a short read-only route list and applies audience, quota a
   assert.equal((await response.json()).data.downloadUrl,edge);
 });
 
+test('file delivery requires explicit author permission',async()=>{
+  for(const [label,allowModDistribution] of [['null',null],['missing',undefined]]){
+    const {handle,seen}=fixture({project:{allowModDistribution}});
+    const response=await handle(new Request(base+fileRoute),context);
+    assert.equal(response.status,403,label);
+    assert.deepEqual(seen.api,[api+'mods/123'],label);
+    assert.deepEqual(seen.cdn,[],label);
+  }
+});
+
 test('stream never resolves to another file or domain and proxy rejects invalid ranges and body size',async()=>{
   for(const file of [{modId:12},{id:999},{isAvailable:false},{downloadUrl:'https://example.invalid/file.jar'},{downloadUrl:null},{hashes:[]}]){
     const {handle,seen}=fixture({file});

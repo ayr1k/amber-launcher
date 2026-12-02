@@ -78,7 +78,7 @@ export function createCurseForgeBackend({
     const projectResponse=await callMetadata(projectPath,signal);
     if(projectResponse.status!==200) return upstreamFailure(projectResponse);
     const {data:project}=await readContentJson(projectResponse);
-    if(String(project?.id)!==projectId||project.gameId!==432||project.allowModDistribution===false||project.isAvailable===false) return unavailable(403);
+    if(String(project?.id)!==projectId||project.gameId!==432||project.allowModDistribution!==true||project.isAvailable===false) return unavailable(403);
     const fileResponse=await callMetadata(projectPath+'/files/'+fileId,signal);
     if(fileResponse.status!==200) return upstreamFailure(fileResponse);
     const {data:file}=await readContentJson(fileResponse);
