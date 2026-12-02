@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises';
+import {cp, lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -12,6 +12,7 @@ import {startCurseForgeStagingRelay} from '../worker/curseforge-staging-relay180
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const projectId = 248787, fileId = 7854442;
+const nativeProjectId = `cf-${projectId}`;
 const versionId = `cf-${projectId}-${fileId}`;
 const projectRoute = 'mods/' + projectId;
 const fileRoute = projectRoute + '/files/' + fileId;
@@ -101,6 +102,7 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
   const app = await _electron.launch({executablePath,
     args: [appDir, '--qa-ui'], env, chromiumSandbox: true, timeout: 20000});
   const child = app.process();
+  let failed = false;
   try {
     let page;
     for (let i = 0; i < 150 && !page; i++) {
@@ -123,19 +125,51 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
     await page.getByRole('option', {name: 'CurseForge', exact: true}).click();
     phase = product + ' search';
     await page.locator('.store-search input').fill('AppleSkin');
-    await page.locator('.store-results article').filter({hasText: 'AppleSkin'})
-      .getByRole('button', {name: 'Compatible versions', exact: true}).click();
+    const hit = page.locator('.store-results article').filter({hasText: 'AppleSkin'});
+    try {
+      await hit.locator('.button.secondary').click();
+    } catch (error) {
+      if (!live) {
+        const notices = await page.locator('.content-store [role=alert]').allTextContents().catch(() => []);
+        console.error('Offline content notices: ' + notices.join(' ').slice(0, 320));
+      }
+      throw error;
+    }
     phase = product + ' details and version';
     await page.locator('.project-detail').getByRole('heading', {name: /^AppleSkin/}).waitFor();
-    const picker = page.getByRole('combobox', {name: 'Compatible versions', exact: true});
+    const picker = page.locator('.project-detail .native-section .select-trigger');
     await picker.click();
     await page.getByRole('option').filter({hasText: file.displayName}).click();
     phase = product + ' download and install';
     await page.getByRole('button', {name: 'Install selected content and dependencies', exact: true}).click();
-    const installed = join(directory, 'mods', file.fileName);
+    const relative = 'mods/' + file.fileName;
+    const isExpected = row => row.projectId === nativeProjectId && row.versionId === versionId &&
+      row.relative === relative && row.enabled === true;
     for (let i = 0; i < 90; i++) {
-      const bytes = await readFile(installed).catch(error => { if (error.code !== 'ENOENT') throw error; });
-      if (bytes) {
+      const task = await readFile(join(directory, 'content-task.json'), 'utf8')
+        .then(JSON.parse).catch(error => { if (error.code !== 'ENOENT') throw error; });
+      if (task) {
+        assert.equal(task.kind, 'content');
+        assert.equal(task.versionId, versionId);
+        if (task.state !== 'running' && task.state !== 'done') {
+          throw Error('The selected content install task finished with state ' + task.state);
+        }
+      }
+      if (task?.state === 'done') {
+        assert.ok(task.completed.includes('content') && task.finishedAt);
+        const {job, installed} = await page.evaluate(async id => {
+          const api = window.amberDesktop;
+          const [status, rows] = await Promise.all([api.status(id), api.contentList(id)]);
+          return {job: status.jobs.find(row => row.kind === 'content' && row.instanceId === id), installed: rows};
+        }, instance);
+        assert.equal(job?.state, 'done');
+        const manifest = JSON.parse(await readFile(join(directory, 'content.json'), 'utf8'));
+        assert.match(manifest.transactionId, /^[0-9a-f-]{36}$/);
+        assert.ok(manifest.files.some(isExpected), 'The committed manifest is missing the selected version');
+        await assert.rejects(lstat(join(directory, 'content-transaction.json')), {code: 'ENOENT'});
+        assert.ok(installed.some(row => isExpected(row) && row.managed === true && !row.missing),
+          'The installed content list is missing the enabled selected version');
+        const bytes = await readFile(join(directory, 'mods', file.fileName));
         assert.equal(bytes.length, file.fileLength);
         assert.equal(sha1(bytes), expected);
         console.log(product + (live ? ' LIVE' : ' OFFLINE') + ' CURSEFORGE_PREVIEW_INSTALL_OK ' + versionId);
@@ -143,14 +177,22 @@ async function runEdition({temp, executablePath, relay, game, loader, file, expe
       }
       await pause(1000);
     }
-    throw Error('Installed file was not materialized');
+    throw Error('The content install task did not commit');
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
-    const shutdown = async () => {
-      await app.evaluate(({app}) => { setImmediate(() => app.exit(0)); return true; }).catch(() => {});
-      await app.close().catch(() => {});
-    };
-    await Promise.race([shutdown(), pause(5000)]);
-    if (child.exitCode === null && child.signalCode === null) child.kill();
+    try {
+      const shutdown = async () => {
+        await app.evaluate(({app}) => { setImmediate(() => app.exit(0)); return true; }).catch(() => {});
+        await app.close().catch(() => {});
+      };
+      await Promise.race([shutdown(), pause(5000)]);
+      if (child.exitCode === null && child.signalCode === null) child.kill();
+    } catch (error) {
+      if (!failed) throw error;
+      console.error('The disposable Electron process could not be shut down cleanly.');
+    }
   }
 }
 
@@ -163,6 +205,7 @@ async function main() {
   }
   const temp = await mkdtemp(join(await realpath(tmpdir()), 'amber-cf-preview-'));
   let relay;
+  let failed = false;
   try {
     relay = await startCurseForgeStagingRelay({apiKey, fetcher: live ? fetch : fixtureFetch});
     const response = await fetch(relay.origin + curseForgeBackendPrefix + fileRoute, {headers: relay.headers});
@@ -178,12 +221,21 @@ async function main() {
     const context = {temp, executablePath: join(runtime, 'electron.exe'), relay, game, loader, file, expected};
     await runEdition(context, 'AMBER', 'amber');
     await runEdition(context, 'AmberE', 'ambere');
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
-    await relay?.close();
     try {
-      await rm(temp, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
-    } catch {
-      console.error('The disposable CurseForge preview could not be cleaned up.');
+      await relay?.close();
+    } catch (error) {
+      if (!failed) throw error;
+      console.error('The disposable CurseForge relay could not be closed cleanly.');
+    } finally {
+      try {
+        await rm(temp, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
+      } catch {
+        console.error('The disposable CurseForge preview could not be cleaned up.');
+      }
     }
   }
 }
