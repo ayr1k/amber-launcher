@@ -1,0 +1,213 @@
+name: CurseForge staging upstream smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_live:
+        description: Run the approved, read-only CurseForge staging smoke
+        type: boolean
+        default: false
+      cdn_use_approved:
+        description: Confirm the recorded provider authorization covers AMBER staging CDN authentication
+        type: boolean
+        default: false
+      project_slug:
+        description: Slug of the approved CurseForge project to find
+        type: string
+      project_id:
+        description: Numeric CurseForge project ID
+        type: string
+      file_id:
+        description: Numeric CurseForge file ID with author-approved distribution
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scope:
+    if: inputs.run_live && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Reject a same-name secret outside the staging environment
+        env:
+          CDN_USE_APPROVED: ${{ inputs.cdn_use_approved }}
+          # This job has no environment. Only the boolean reaches the runner.
+          STAGING_SECRET_ABSENT: ${{ secrets.AMBER_CURSEFORGE_STAGING_SERVICE_KEY_180 == '' }}
+        run: |
+          if [[ "$CDN_USE_APPROVED" != true ]]; then
+            echo 'Recorded provider authorization must cover staging CDN authentication.'
+            exit 1
+          fi
+          if [[ "$STAGING_SECRET_ABSENT" != true ]]; then
+            echo 'The staging Secret name is already in use outside the staging environment.'
+            exit 1
+          fi
+
+  smoke:
+    needs: secret-scope
+    if: inputs.run_live && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main'
+    environment: amber-curseforge-staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check upstream connectivity for an authorized project, version, and download
+        env:
+          STAGING_KEY: ${{ secrets.AMBER_CURSEFORGE_STAGING_SERVICE_KEY_180 }}
+          PROJECT_SLUG: ${{ inputs.project_slug }}
+          PROJECT_ID: ${{ inputs.project_id }}
+          FILE_ID: ${{ inputs.file_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {createHash} from 'node:crypto';
+          import {CurseForgeCdnError, officialCurseForgeCdnURL, openCurseForgeCdn} from './prototype/worker/curseforge-cdn180.mjs';
+
+          const {STAGING_KEY: key, PROJECT_SLUG: slug, PROJECT_ID: projectId, FILE_ID: fileId} = process.env;
+          delete process.env.STAGING_KEY;
+          if (!key?.trim()) {
+            console.error('Staging Secret is missing. No requests were made.');
+            process.exit(1);
+          }
+          const numericId = /^[1-9][0-9]{0,14}$/;
+          if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(slug ?? '') ||
+              !numericId.test(projectId ?? '') || !numericId.test(fileId ?? '')) {
+            console.error('Supply the reviewed project slug and numeric project and file IDs.');
+            process.exit(1);
+          }
+
+          const apiOrigin = 'https://api.curseforge.com';
+          const userAgent = 'AMBER-CurseForge/1.8 (+https://amber.ayuki-ayr1k.com)';
+          const minecraftGameId = 432;
+          const maxFileBytes = 600_000_000;
+          let stage = 'search';
+
+          class SmokeFailure extends Error {}
+
+          function transportFailure(error) {
+            const code = error?.cause?.code ?? error?.code;
+            if (error?.name === 'TimeoutError' ||
+                ['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(code)) {
+              return new SmokeFailure('timeout');
+            }
+            if (['ENOTFOUND', 'EAI_AGAIN'].includes(code)) return new SmokeFailure('dns');
+            if (typeof code === 'string' && (/^(ERR_TLS_|ERR_SSL_)/.test(code) ||
+                ['CERT_HAS_EXPIRED', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN',
+                 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'].includes(code))) {
+              return new SmokeFailure('tls');
+            }
+            return new SmokeFailure('network');
+          }
+
+          async function get(url, headers, signal) {
+            try {
+              return await fetch(url, {
+                method: 'GET',
+                headers: {'User-Agent': userAgent, 'Cache-Control': 'no-store', ...headers},
+                credentials: 'omit',
+                // Every additional request must pass the explicit redirect policy.
+                redirect: 'manual',
+                cache: 'no-store',
+                signal,
+              });
+            } catch (error) {
+              throw transportFailure(error);
+            }
+          }
+
+          function expectOK(response) {
+            const {status} = response;
+            if (status === 200) return response;
+            void response.body?.cancel().catch(() => {});
+            if (!Number.isInteger(status) || status < 100 || status > 599) {
+              throw new SmokeFailure('invalid HTTP status');
+            }
+            const outcome = status >= 300 && status < 400 ? ' (redirect refused)' : '';
+            throw new SmokeFailure('HTTP ' + status + outcome);
+          }
+
+          async function api(path, params) {
+            const url = new URL(apiOrigin + '/v1' + path);
+            if (params) url.search = new URLSearchParams(params);
+            const response = expectOK(await get(
+              url, {Accept: 'application/json', 'x-api-key': key}, AbortSignal.timeout(20_000)
+            ));
+            try {
+              return (await response.json())?.data;
+            } catch (error) {
+              if (error instanceof SyntaxError) throw new SmokeFailure('invalid JSON');
+              throw transportFailure(error);
+            }
+          }
+
+          try {
+            const results = await api('/mods/search', {gameId: minecraftGameId, slug, pageSize: 10});
+            if (!Array.isArray(results) ||
+                !results.some(row => String(row.id) === projectId && row.slug === slug && row.gameId === minecraftGameId)) {
+              throw new SmokeFailure('expected project absent');
+            }
+
+            stage = 'author distribution';
+            const projectPath = '/mods/' + projectId;
+            const project = await api(projectPath);
+            if (String(project?.id) !== projectId || project.gameId !== minecraftGameId ||
+                project.slug !== slug || project.isAvailable !== true || project.allowModDistribution !== true) {
+              throw new SmokeFailure('author permission not explicit');
+            }
+
+            stage = 'version and checksum metadata';
+            const filePath = projectPath + '/files/' + fileId;
+            const file = await api(filePath);
+            const expectedHash = file?.hashes?.find(hash => hash.algo === 1 && /^[a-f0-9]{40}$/i.test(hash.value))?.value;
+            if (String(file?.id) !== fileId || String(file.modId) !== projectId ||
+                file.gameId !== minecraftGameId || file.isAvailable !== true || !expectedHash ||
+                !Number.isSafeInteger(file.fileLength) || file.fileLength < 1 || file.fileLength > maxFileBytes) {
+              throw new SmokeFailure('invalid file or checksum metadata');
+            }
+
+            stage = 'download-url API';
+            const address = await api(filePath + '/download-url');
+            stage = 'download URL validation';
+            const url = officialCurseForgeCdnURL(address);
+            stage = 'CDN HTTP response';
+            let response;
+            try {
+              response = await openCurseForgeCdn(url.href, {
+                apiKey: key, userAgent, signal: AbortSignal.timeout(180_000),
+              });
+            } catch (error) {
+              throw error instanceof CurseForgeCdnError ? error : transportFailure(error);
+            }
+            expectOK(response);
+
+            stage = 'CDN body';
+            if (!response.body) throw new SmokeFailure('missing response body');
+            const hash = createHash('sha1');
+            let length = 0;
+            try {
+              for await (const chunk of response.body) {
+                length += chunk.byteLength;
+                if (length > file.fileLength) throw new SmokeFailure('declared length exceeded');
+                hash.update(chunk);
+              }
+            } catch (error) {
+              if (error instanceof SmokeFailure) throw error;
+              throw transportFailure(error);
+            }
+
+            stage = 'download checksum';
+            if (length !== file.fileLength || hash.digest('hex') !== expectedHash.toLowerCase()) {
+              throw new SmokeFailure('length or SHA-1 mismatch');
+            }
+            console.log('CurseForge upstream search, author permission, version, authenticated download and checksum passed.');
+          } catch (error) {
+            // Only return locally constructed reasons. Never print provider errors or URLs.
+            const reason = error instanceof SmokeFailure || error instanceof CurseForgeCdnError ? error.message : 'check failed';
+            console.error('CurseForge staging smoke failed at ' + stage + ': ' + reason + '.');
+            process.exitCode = 1;
+          }
+          NODE

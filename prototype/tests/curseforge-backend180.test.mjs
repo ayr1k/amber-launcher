@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {test} from 'node:test';
 import {CurseForge141} from '../desktop/curseforge141.mjs';
 import {download} from '../desktop/download.mjs';
-import {createCurseForgeBackend,curseForgeServiceUserAgent} from '../worker/curseforge180.mjs';
+import {createCurseForgeBackend,createCurseForgeCdnAdapter,curseForgeServiceUserAgent} from '../worker/curseforge180.mjs';
 
 const base = 'https://amber-relay.invalid/api/curseforge/v1/';
 const api = 'https://api.curseforge.com/v1/';
@@ -58,6 +58,35 @@ function fixture(changes={}){
     },
     ...changes.setup
   };
+  if(changes.useCdnAdapter){
+    setup.openDownload=createCurseForgeCdnAdapter({
+      apiKey:setup.apiKey,
+      async fetcher(input,options){
+        const url=String(input);
+        const headers=new Headers(options.headers);
+        assert.equal(headers.get('x-api-key'),setup.apiKey);
+        assert.equal(options.redirect,'manual');
+        assert.equal(options.credentials,'omit');
+        assert.equal(options.cache,'no-store');
+        if(url===api+'mods/123/files/456/download-url'){
+          seen.api.push(url);
+          return Response.json({data:changes.officialUrl??edge});
+        }
+        seen.cdn.push(url);
+        if(url===edge){
+          return Response.redirect(changes.cdnRedirect??tokenizedEdge,302);
+        }
+        assert.equal(url,tokenizedEdge);
+        const range=headers.get('range');
+        const start=range?Number(/^bytes=(\d+)-$/.exec(range)[1]):0;
+        assert.equal(range,changes.expectedRange??null);
+        return new Response((changes.stream??bytes).subarray(start),{
+          status:start?206:200,
+          headers:start?{'Content-Range':'bytes '+start+'-'+(bytes.length-1)+'/'+bytes.length}:{},
+        });
+      },
+    });
+  }
   const handle=createCurseForgeBackend(setup);
   const browser=async (url,options)=>{
     assert.ok(url.startsWith(base),url);
@@ -79,7 +108,7 @@ test('native CurseForge search, details, versions and install use protected stre
   }
   const root=await mkdtemp(join(tmpdir(),'amber-cf-service-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
-  const {browser,seen}=fixture();
+  const {browser,seen}=fixture({useCdnAdapter:true,expectedRange:'bytes=3-'});
   const native=new CurseForge141({fetcher:browser});
   const results=await native.search({game:'1.21.1',loader:'fabric'},{query:'fixture'});
   assert.equal(results.hits[0].id,'cf-123');
@@ -96,10 +125,11 @@ test('native CurseForge search, details, versions and install use protected stre
   await download(file,{root,fetcher:browser});
   assert.deepEqual(await readFile(path),bytes);
   assert.ok(seen.client.includes(base+fileRoute));
-  assert.deepEqual(seen.cdn,[tokenizedEdge]);
+  assert.deepEqual(seen.cdn,[edge,tokenizedEdge]);
+  assert.ok(seen.api.includes(api+'mods/123/files/456/download-url'));
   assert.ok(seen.api.includes(api+'mods/123/files/456'));
   const corrupt=Buffer.alloc(bytes.length,9);
-  await assert.rejects(download({...file,path:join(root,'wrong.jar')},{root,fetcher:fixture({stream:corrupt}).browser}),{code:'DOWNLOAD_CHECKSUM'});
+  await assert.rejects(download({...file,path:join(root,'wrong.jar')},{root,fetcher:fixture({useCdnAdapter:true,stream:corrupt}).browser}),{code:'DOWNLOAD_CHECKSUM'});
   await assert.rejects(readFile(join(root,'wrong.jar')),{code:'ENOENT'});
   const denied=fixture({project:{allowModDistribution:false}});
   await assert.rejects(download({...file,path:join(root,'denied.jar')},{root,fetcher:denied.browser}),{code:'CURSEFORGE_DISTRIBUTION'});
@@ -107,6 +137,23 @@ test('native CurseForge search, details, versions and install use protected stre
   const restricted=fixture({streamStatus:401});
   await assert.rejects(download({...file,path:join(root,'restricted.jar')},{root,fetcher:restricted.browser}),{code:'CURSEFORGE_CDN_AUTH'});
   assert.deepEqual(restricted.seen.cdn,[tokenizedEdge]);
+});
+
+test('file relay performs no CDN retry against another origin or a mismatched official file',async()=>{
+  const {handle,seen}=fixture({
+    useCdnAdapter:true,cdnRedirect:'https://mediafilez.forgecdn.net/files/123/456/fixture.jar?ticket=fixture-only',
+  });
+  const refused=await handle(new Request(base+fileRoute),context);
+  assert.equal(refused.status,502);
+  assert.equal(refused.headers.get('location'),null);
+  assert.equal(await refused.text(),'');
+  assert.deepEqual(seen.cdn,[edge]);
+  const mismatched=fixture({useCdnAdapter:true,officialUrl:'https://edge.forgecdn.net/files/123/789/fixture.jar'});
+  assert.equal((await mismatched.handle(new Request(base+fileRoute),context)).status,502);
+  assert.deepEqual(mismatched.seen.cdn,[]);
+  const denied=fixture({useCdnAdapter:true,project:{allowModDistribution:false}});
+  assert.equal((await denied.handle(new Request(base+fileRoute),context)).status,403);
+  assert.deepEqual(denied.seen.api,[api+'mods/123']);
 });
 
 test('service accepts a short read-only route list and applies audience, quota and kill switch before fetch',async()=>{

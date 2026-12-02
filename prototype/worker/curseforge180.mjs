@@ -2,6 +2,7 @@
 import {curseForgeBackendOrigin,curseForgeBackendPrefix,curseForgeBackendRoute,curseForgeUpstream} from '../desktop/curseforge-approved180.mjs';
 import {readContentJson} from '../desktop/content-sources176.mjs';
 import {curseForgeFileURL} from '../desktop/curseforge-delivery176.mjs';
+import {CurseForgeCdnError,officialCurseForgeCdnURL,openCurseForgeCdn} from './curseforge-cdn180.mjs';
 
 export const curseForgeServiceUserAgent = 'AMBER-CurseForge/1.8';
 const fileLimit = 600_000_000;
@@ -38,6 +39,28 @@ function limitBody(length){
       if(count!==length) throw Error('CurseForge download did not match its verified size');
     }
   });
+}
+
+// Injectable provider adapter for staging; hosting must still authorize the
+// real caller and explicitly mount the service.
+export function createCurseForgeCdnAdapter({apiKey,fetcher=fetch}){
+  if(typeof apiKey!=='string'||!apiKey.trim()) throw Error('CurseForge service key required');
+  return async function openDownload({url,projectId,fileId,start,signal,userAgent}){
+    if(![projectId,fileId].every(id=>/^[1-9][0-9]{0,9}$/.test(id))){
+      throw new CurseForgeCdnError('invalid download identity');
+    }
+    const lookup=await fetcher(curseForgeUpstream+'/v1/mods/'+projectId+'/files/'+fileId+'/download-url',{
+      signal,redirect:'manual',credentials:'omit',cache:'no-store',
+      headers:{Accept:'application/json','User-Agent':userAgent,'x-api-key':apiKey}
+    });
+    if(lookup.status!==200) return lookup;
+    const {data}=await readContentJson(lookup);
+    const official=officialCurseForgeCdnURL(data);
+    if(official.pathname!==new URL(url).pathname){
+      throw new CurseForgeCdnError('download path differs from file metadata');
+    }
+    return openCurseForgeCdn(official.href,{apiKey,fetcher,start,signal,userAgent});
+  };
 }
 
 // Isolated handler. Hosting must supply the agreed identity/region check and
@@ -90,7 +113,7 @@ export function createCurseForgeBackend({
     }
     const start=startMatch?Number(startMatch[1]):0;
     if(start>=file.fileLength) return unavailable(416);
-    // The approved provider adapter decides how to fetch exactly this address.
+    // The approved provider adapter must resolve bytes for exactly this file.
     // It must use the genuine audience/region and never follow arbitrary redirects.
     const response=await openDownload({url:checkedURL,projectId,fileId,start,audience,signal,userAgent:curseForgeServiceUserAgent});
     if(![200,206].includes(response.status)) return upstreamFailure(response);
