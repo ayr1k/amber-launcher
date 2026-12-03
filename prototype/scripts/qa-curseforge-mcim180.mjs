@@ -61,19 +61,29 @@ async function useProfile(temp, product, executablePath, label, test) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
     /^(?:SYSTEMROOT|WINDIR|SYSTEMDRIVE|COMSPEC|TEMP|TMP|PATH|PATHEXT|APPDATA|PROGRAMFILES(?:\(X86\))?)$/i.test(name)));
   Object.assign(env,{AMBER_SMOKE_ROOT:profile,LOCALAPPDATA:join(profile,'local')});
+  phase = product + ' ' + label + ' packaged launch';
   const app = await _electron.launch({executablePath, env, chromiumSandbox:true, timeout:30000,
     args:['--qa-ui','--host-resolver-rules=MAP *.ayuki-ayr1k.com ~NOTFOUND, MAP ayuki-ayr1k.com ~NOTFOUND']});
   const child = app.process();
   try {
-    const page = await app.firstWindow();
+    phase = product + ' ' + label + ' main window';
+    // The first BrowserWindow is a loading overlay that closes on startup.
+    let page;
+    for (let i=0; i<150 && !page; i++) {
+      page = app.windows().find(window => window.url().startsWith('amber://app/'));
+      if (!page) await wait(100);
+    }
+    assert.ok(page, 'The launcher content window did not open');
     page.setDefaultTimeout(16000);
     await page.waitForFunction(() => !!window.amberDesktop?.contentSearch);
+    phase = product + ' ' + label + ' language and edition';
     await page.evaluate(async () => {
       const api = window.amberDesktop;
       await api.saveSettings({...await api.settings(), language:'en-US'});
     });
     await page.reload();
     assert.equal(await page.locator('.desktop-app').getAttribute('data-edition'),product.toLowerCase());
+    phase = product + ' ' + label + ' content entry point';
     await page.locator('.primary-nav').getByRole('button',{name:/^(Downloads|Content download)$/}).click();
     return await test({page,id,directory,pid:child.pid});
   } finally {
@@ -151,7 +161,7 @@ async function localImport({page,id,directory,pid}, source, product) {
   await panel.locator('.mod-import-settings summary').click();
   await panel.locator('.import-source-option input').uncheck();
   await panel.locator('button.secondary').first().click();
-  await run('powershell.exe',['-NoProfile','-Command',[
+  const picker = [
     '$ErrorActionPreference = "Stop"',
     'Add-Type -AssemblyName UIAutomationClient',
     'Add-Type -AssemblyName UIAutomationTypes',
@@ -173,7 +183,9 @@ async function localImport({page,id,directory,pid}, source, product) {
     '$confirm = $dialog.FindFirst($scope::Descendants,$ok)',
     'if(!$confirm) { throw "Native Open button missing" }',
     '$confirm.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()',
-  ].join("\n")],{env:{...process.env,AMBER_QA_PICKER_PID:String(pid),AMBER_QA_PICKER_FILE:source},windowsHide:true,timeout:16000});
+  ].join('\n');
+  await run('powershell.exe',['-NoProfile','-EncodedCommand',Buffer.from(picker,'utf16le').toString('base64')],
+    {env:{...process.env,AMBER_QA_PICKER_PID:String(pid),AMBER_QA_PICKER_FILE:source},windowsHide:true,timeout:16000});
   await panel.getByText(filename,{exact:false}).first().waitFor();
   await panel.getByRole('button',{name:'Confirm import',exact:true}).click();
   await waitForCommit(page,id,directory,'content-import',matched);
@@ -191,9 +203,11 @@ async function main() {
   const originalHosts = await readFile(hosts);
   try {
     phase = 'isolate AMBER service on disposable runner';
-    await writeFile(hosts,Buffer.concat([originalHosts,Buffer.from('\r\n127.0.0.1 ' + officialHost + ' ayuki-ayr1k.com\r\n')]));
+    const aliases = officialHost + ' ayuki-ayr1k.com';
+    await writeFile(hosts,Buffer.concat([originalHosts,Buffer.from('\r\n127.0.0.1 ' + aliases + '\r\n::1 ' + aliases + '\r\n')]));
     await run('ipconfig.exe',['/flushdns'],{windowsHide:true});
     assert.equal((await lookup(officialHost,{family:4})).address,'127.0.0.1');
+    assert.equal((await lookup(officialHost,{family:6})).address,'::1');
     console.log('AMBER_SERVICE_BLOCKED ' + officialHost);
     const products = ['AMBER','AmberE'];
     const installed = new Map();
@@ -223,6 +237,7 @@ try {
   await main();
 } catch (error) {
   const notice = /^Live catalogue (?:HTTP \d{3}|freshness unverified|unavailable)$/.test(error.message) ? ' (' + error.message + ')' : '';
-  console.error('MCIM Windows acceptance stopped at ' + phase + notice + '.');
+  const kind = error?.name === 'TimeoutError' ? 'timeout' : error?.name === 'AssertionError' ? 'assertion' : 'execution';
+  console.error('MCIM Windows acceptance stopped at ' + phase + notice + ' [' + kind + '].');
   process.exitCode = 1;
 }
