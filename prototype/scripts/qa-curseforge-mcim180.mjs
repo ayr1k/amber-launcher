@@ -8,10 +8,9 @@ import {join} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {_electron} from 'playwright-core';
+import {qualifyRecentSample} from './qa-mcim-recent180.mjs';
 
 const run = promisify(execFile);
-const projectId = 'cf-248787';
-const versionId = 'cf-248787-7854442';
 const filename = 'appleskin-neoforge-mc1.21-3.0.9.jar';
 const relative = 'mods/' + filename;
 const officialHost = 'amber.ayuki-ayr1k.com';
@@ -85,7 +84,7 @@ async function useProfile(temp, product, executablePath, label, test) {
   const metadata = JSON.stringify({id:'1.21.1',javaVersion:{majorVersion:21}});
   await writeFile(join(directory,'version.json'), metadata);
   await writeFile(join(directory,'instance.json'), JSON.stringify({schema:1,id,game:'1.21.1',loader:'neoforge',
-    name:'AppleSkin 1.21.1 NeoForge',status:'installed',icon:'grass',metadataSha1:digest('sha1',metadata),
+    name:'QA 1.21.1 NeoForge',status:'installed',icon:'grass',metadataSha1:digest('sha1',metadata),
     createdAt:new Date().toISOString()}));
   await writeFile(join(profile,'storage.json'), JSON.stringify({schema:1,path:library,onboarded:true}));
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
@@ -122,7 +121,7 @@ async function useProfile(temp, product, executablePath, label, test) {
   }
 }
 
-async function waitForCommit(page, id, directory, kind, matcher) {
+async function waitForCommit(page, id, directory, kind, matcher, sample) {
   for (let i=0; i<100; i++) {
     const {job,rows} = await page.evaluate(async ({id,kind}) => {
       const api = window.amberDesktop;
@@ -139,8 +138,15 @@ async function waitForCommit(page, id, directory, kind, matcher) {
       assert.ok(manifest.files.some(matcher));
       await assert.rejects(lstat(join(directory,'content-update.json')),{code:'ENOENT'});
       assert.ok(rows.some(row => matcher(row) && row.managed && !row.missing));
-      const file = join(directory,'mods',filename);
-      await assertFile(file);
+      const file = join(directory,'mods',sample?.filename ?? filename);
+      if (sample) {
+        const content = await readFile(file);
+        assert.equal(content.length,sample.bytes);
+        assert.equal(digest('sha1',content),sample.sha1);
+      } else {
+        await assertFile(file);
+      }
+      console.log('CONTENT_COMMIT_VERIFIED ' + JSON.stringify({kind,updateId:transaction.id,bytes:(await lstat(file)).size,filename:sample?.filename ?? filename}));
       return file;
     }
     if (job && job.state!=='running') throw Error('The content task terminated without committing');
@@ -149,9 +155,10 @@ async function waitForCommit(page, id, directory, kind, matcher) {
   throw Error('The content transaction did not commit before deadline');
 }
 
-async function online({page,id,directory}, product) {
-  phase = product + ' enter AppleSkin query';
-  await page.locator('.store-search input').fill('AppleSkin');
+async function online({page,id,directory}, product, sample) {
+  const {title,versionTitle} = sample;
+  phase = product + ' enter approved sample query';
+  await page.locator('.store-search input').fill(title);
   phase = product + ' MCIM provider selection';
   const provider = page.getByRole('combobox',{name:/^Content platform/});
   await provider.press('ArrowDown');
@@ -160,8 +167,8 @@ async function online({page,id,directory}, product) {
   assert.equal((await provider.innerText()).trim(),'CurseForge (MCIM)');
   console.log(product + '/1.8.0 MCIM_SELECTED');
   phase = product + ' live catalogue';
-  const hit = page.locator('.store-results article').filter({has:page.getByRole('heading',{name:'AppleSkin',exact:true})});
-  const status = await page.waitForFunction(() => {
+  const hit = page.locator('.store-results article').filter({has:page.getByRole('heading',{name:title,exact:true})});
+  const status = await page.waitForFunction(expectedTitle => {
     const detail = document.querySelector('.content-store > .problem-notice pre')?.textContent ?? '';
     if (detail) {
       const http = /MCIM catalogue HTTP ([0-9]{3})/.exec(detail)?.[1];
@@ -173,28 +180,32 @@ async function online({page,id,directory}, product) {
     const source = [...document.querySelectorAll('.content-store .browse-list .muted')]
       .some(element => element.textContent.includes('Metadata source') && element.textContent.includes('mod.mcimirror.top'));
     const rows = [...document.querySelectorAll('.content-store .store-results article h3')];
-    if (source) return rows.some(row => row.textContent.trim()==='AppleSkin') ? 'hit' : 'AppleSkin missing';
+    if (source) return rows.some(row => row.textContent.trim()===expectedTitle) ? 'hit' : 'sample missing';
     return null;
-  });
+  },title);
   const outcome = await status.jsonValue();
   if (outcome!=='hit') throw Error('Live catalogue ' + outcome);
   await page.getByText(/Metadata source.*mod\.mcimirror\.top/).waitFor();
   await page.getByRole('button',{name:'Search on CurseForge ↗',exact:true}).waitFor();
-  console.log(product + '/1.8.0 MCIM_SEARCH_OK ' + projectId);
+  console.log(product + '/1.8.0 MCIM_SEARCH_OK ' + sample.projectId);
   phase = product + ' NeoForge version selection';
   await hit.locator('button.secondary').click();
-  await page.locator('.project-detail').getByRole('heading',{name:/^AppleSkin/}).waitFor();
+  await page.locator('.project-detail').getByRole('heading',{name:title,exact:false}).waitFor();
   const picker = page.locator('.project-detail .native-section .select-trigger');
-  if (!(await picker.innerText()).includes('3.0.9')) {
+  if (!(await picker.innerText()).includes(versionTitle)) {
     await picker.click();
-    await page.locator('.project-detail .select-popup:popover-open [role=option]').filter({hasText:'3.0.9'}).click();
+    await page.locator('.project-detail .select-popup:popover-open [role=option]').filter({hasText:versionTitle}).click();
   }
-  assert.match(await picker.innerText(),/3\.0\.9/);
+  assert.ok((await picker.innerText()).includes(versionTitle));
   phase = product + ' authorized CDN installation';
   await page.getByRole('button',{name:'Install selected content and dependencies',exact:true}).click();
   const file = await waitForCommit(page,id,directory,'content',
-    row => matched(row) && row.projectId===projectId && row.versionId===versionId);
-  console.log(product + '/1.8.0 MCIM_CDN_INSTALLED ' + JSON.stringify({projectId,versionId,bytes:75804,sha1,sha256}));
+    row => row.enabled === true && row.relative === 'mods/' + sample.filename &&
+      row.projectId===sample.projectId && row.versionId===sample.versionId,sample);
+  console.log(product + '/1.8.0 MCIM_CDN_INSTALLED ' + JSON.stringify({
+    projectId:sample.projectId,versionId:sample.versionId,bytes:sample.bytes,sha1:sample.sha1,
+    sha256:digest('sha256',await readFile(file)),
+  }));
   return file;
 }
 
@@ -207,7 +218,6 @@ async function localImport({app,page,id,directory}, source, product) {
   phase = product + ' native dialog owner';
   const owner = await app.evaluate(({BrowserWindow}) => {
     const win = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().startsWith('amber://app/'));
-    win.focus();
     return {handle:win.getNativeWindowHandle().readUInt32LE(),processId:process.pid};
   });
   phase = product + ' native local file picker';
@@ -236,7 +246,7 @@ async function main() {
   assert.equal(process.env.AMBER_TEST_RUNNER,'github-hosted');
   assert.equal(process.platform,'win32');
   assert.match(process.env.AMBER_TASK_HEAD ?? '',/^[a-f\d]{40}$/);
-  const nativeOnly = process.argv.includes('--native-only');
+  const recentOnly = process.argv.includes('--recent-sample');
   const temp = await mkdtemp(join(await realpath(process.env.RUNNER_TEMP),'amber-mcim-install-'));
   const hosts = join(process.env.SystemRoot,'System32','drivers','etc','hosts');
   const originalHosts = await readFile(hosts);
@@ -255,6 +265,26 @@ async function main() {
       installed.set(product,await install(temp,product));
       console.log(product + ' CLEAN_NSIS_INSTALL_OK ' + process.env.AMBER_TASK_HEAD);
     }
+    let sample;
+    if (recentOnly) {
+      phase = 'bounded recent MCIM sample';
+      try {
+        sample = await qualifyRecentSample();
+      } catch (error) {
+        console.log('MCIM_RECENT_PROBE_STOPPED ' + (error?.cause?.code ?? error.name));
+      }
+    }
+    let onlineFailed = false;
+    if (sample) {
+      try {
+        for (const product of products) {
+          await useProfile(temp,product,installed.get(product),'download',context => online(context,product,sample));
+        }
+      } catch (error) {
+        reportFailure(error);
+        onlineFailed = true;
+      }
+    }
     const source = join(temp,filename);
     let nativeImportFailed = false;
     phase = 'public author release for native import only';
@@ -272,10 +302,9 @@ async function main() {
       reportFailure(error);
       nativeImportFailed = true;
     }
-    if (!nativeOnly) {
-      for (const product of products) {
-        await useProfile(temp,product,installed.get(product),'download',context => online(context,product));
-      }
+    if (onlineFailed) {
+      phase = 'recent sample installation incomplete';
+      throw Error('Recent sample installation was incomplete');
     }
     if (nativeImportFailed) {
       phase = 'native import incomplete';
@@ -289,7 +318,7 @@ async function main() {
 }
 
 function reportFailure(error) {
-  const notice = /^Live catalogue (?:HTTP \d{3}|freshness unverified|unavailable|request failed|AppleSkin missing)$/
+  const notice = /^Live catalogue (?:HTTP \d{3}|freshness unverified|unavailable|request failed|sample missing)$/
     .test(error.message) ? ' (' + error.message + ')' : '';
   const kind = error?.name === 'TimeoutError' ? 'timeout' : error?.name === 'AssertionError' ? 'assertion' : 'execution';
   console.error('MCIM Windows acceptance stopped at ' + phase + notice + ' [' + kind + '].');

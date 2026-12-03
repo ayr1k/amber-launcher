@@ -166,4 +166,4 @@ jobs:
         env:
           AMBER_TEST_RUNNER: ${{ runner.environment }}
           AMBER_TASK_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/qa-curseforge-mcim180.mjs --native-only
+        run: node scripts/qa-curseforge-mcim180.mjs --recent-sample
