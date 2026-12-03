@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import {atomicJson} from './core.mjs';
 import {safePath,ensureParents,verified,downloadPool} from './download.mjs';
+import {mcimProvider180} from './curseforge-mcim180.mjs';
 import {requireSpace} from './safe-copy.mjs';
 export const contentStamp=m=>createHash('sha256').update(JSON.stringify(m.files)).digest('hex');
 const actual=f=>f.relative+(f.enabled===false?'.disabled':'');
@@ -52,6 +53,7 @@ export class ModUpdates{
     const {dir,item}=await this.core.metadata(instanceId),manifest=await this.content.manifest(dir),rows=[];
     for(const f of manifest.files.filter(f=>f.type==='mod'&&f.projectId&&f.versionId)){
       const row={projectId:f.projectId,title:f.title,current:f.version,locked:!!f.updateLocked,enabled:f.enabled!==false};
+      if(f.contentProvider===mcimProvider180){rows.push({...row,error:'Review this mod on CurseForge or import the new file locally. / 请在 CurseForge 查看此模组，或导入新版文件。'});continue;}
       try{await checked(dir,f);const current=await this.content.api('version/'+f.versionId);const versions=await this.content.versions(instanceId,f.projectId);
         const candidate=versions.filter(v=>v.id!==f.versionId&&(prerelease||v.version_type==='release')&&Date.parse(v.date_published)>Date.parse(current.date_published)).sort((a,b)=>item.loader==='quilt'?compareContentVersions(a,b,item.loader):Date.parse(b.date_published)-Date.parse(a.date_published))[0];
         if(candidate)Object.assign(row,{versionId:candidate.id,version:candidate.version_number,channel:candidate.version_type});
@@ -67,7 +69,7 @@ export class ModUpdates{
     if(selections.some(s=>!s||! /^[a-zA-Z0-9_-]{1,100}$/.test(s.projectId)||! /^[a-zA-Z0-9_-]{1,100}$/.test(s.versionId)))throw Error('所选模组标识无效，请刷新列表。');
     const metadata=await this.core.metadata(instanceId),{dir,item}=metadata,target170=await contentTarget170(this.core,instanceId,metadata),before=await this.content.manifest(dir);
     const selected=new Map(selections.map(s=>[s.projectId,s.versionId]));
-    for(const s of selections){const f=before.files.find(f=>f.projectId===s.projectId);if(!f||f.type!=='mod'||f.updateLocked)throw Error('所选模组不存在或已锁定，请刷新列表。');const v=await this.content.api('version/'+s.versionId);if(v.project_id!==s.projectId||!this.content.compatible(v,item,'mod'))throw Error('所选更新不兼容当前实例。');}
+    for(const s of selections){const f=before.files.find(f=>f.projectId===s.projectId);if(!f||f.type!=='mod'||f.updateLocked)throw Error('所选模组不存在或已锁定，请刷新列表。');if(f.contentProvider===mcimProvider180)throw Error('Review this mod on CurseForge or import the new file locally. / 请在 CurseForge 查看此模组，或导入新版文件。');const v=await this.content.api('version/'+s.versionId);if(v.project_id!==s.projectId||!this.content.compatible(v,item,'mod'))throw Error('所选更新不兼容当前实例。');}
     const virtual=Object.create(this.content);virtual.plans=new Map();virtual.manifest=async()=>({...before,files:before.files.filter(f=>!selected.has(f.projectId))});
     virtual.versions=async(id,project)=>selected.has(project)?[await this.content.api('version/'+selected.get(project))]:this.content.versions(id,project);
     const chosen=new Map(),required=new Map(),optionals=new Map(),warnings=new Set(),blockers=[];

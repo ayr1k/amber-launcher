@@ -13,6 +13,7 @@ import {VanillaLauncher} from '../desktop/launcher.mjs';
 import {Modrinth} from '../desktop/modrinth.mjs';
 import {ModUpdates} from '../desktop/mod-updates.mjs';
 import {ModImport} from '../desktop/mod-import.mjs';
+import {Workflows} from '../desktop/workflows.mjs';
 
 const now=Date.parse('2026-12-03T00:00:00Z');
 const namespace='https://mod.mcimirror.top';
@@ -32,6 +33,7 @@ function catalogue() {
     assert.equal(url.origin,namespace);
     assert.equal(options.redirect,'manual');
     assert.equal(options.credentials,'omit');
+    if(url.pathname.endsWith('/search'))assert.equal(url.searchParams.get('pageSize'),'50');
     const headers=new Headers(options.headers);
     assert.ok(!headers.has('x-api-key')&&!headers.has('authorization')&&!headers.has('cookie'));
     assert.ok(headers.get('user-agent').startsWith(PRODUCT_NAME+'/'));
@@ -114,4 +116,126 @@ test(PRODUCT_NAME+' fixture: local import commits exact bytes to an isolated ins
   assert.ok(installed.some(row=>row.relative==='mods/'+archiveName&&row.enabled&&row.managed&&!row.missing));
   assert.equal((await lstat(join(dir,'mods',archiveName))).size,jar.length);
   assert.deepEqual(await readFile(source),jar);
+});
+
+async function automaticFixture(t) {
+  const parent=await realpath(tmpdir());
+  const root=await mkdtemp(join(parent,'amber-mcim-cdn-'));
+  t.after(async()=>{assert.ok(root.startsWith(parent+sep));await rm(root,{recursive:true,force:true});});
+  const top={...project},dep={...project,id:567890,name:'Required fixture',slug:'required-fixture'};
+  const payloads=new Map();
+  const {zipSync}=createRequire(import.meta.url)('../desktop/vendor/fflate.cjs');
+  const makeFile=(id,modId,fileName,dependencies)=>{
+    const bytes=Buffer.from(zipSync({'fabric.mod.json':Buffer.from(JSON.stringify({
+      id:'fixture_'+modId,name:fileName,version:'1.0',depends:{minecraft:'1.21.1'}
+    }))}));
+    payloads.set(fileName,bytes);
+    return {...file,id,modId,fileName,fileLength:bytes.length,dependencies,
+      downloadUrl:'https://edge.forgecdn.net/files/100/'+id+'/'+fileName,
+      hashes:[{algo:1,value:createHash('sha1').update(bytes).digest('hex')}]};
+  };
+  const selected=makeFile(file.id,top.id,archiveName,file.dependencies);
+  const required=makeFile(987656,dep.id,'required-fixture.jar',[]);
+  const catalogue=new Map([[top.id,top],[dep.id,dep]]);
+  const exact=new Map([[selected.id,selected],[required.id,required]]);
+  const requests=[],behavior={};
+  const core=new VanillaLauncher(root,{fetcher:async(input,options)=>{
+    const url=new URL(input),headers=new Headers(options.headers);
+    assert.equal(options.redirect,'manual');
+    assert.equal(options.credentials,'omit');
+    assert.equal(headers.get('user-agent'),PRODUCT_NAME+'/1.8.0');
+    assert.ok(!headers.has('x-api-key')&&!headers.has('authorization')&&!headers.has('cookie'));
+    requests.push(url);
+    if(url.origin===namespace){
+      const [,projectId,matchFile]=url.pathname.match(/\/mods\/(\d+)(?:\/files(?:\/(\d+))?)?$/)||[];
+      const data=matchFile?exact.get(+matchFile):url.pathname.endsWith('/files')?
+        [...exact.values()].filter(row=>row.modId===+projectId):catalogue.get(+projectId);
+      assert.ok(data);
+      return Response.json({data,pagination:{totalCount:1}}, {headers:{checked_at:new Date(now).toISOString()}});
+    }
+    assert.ok(['edge.forgecdn.net','mediafilez.forgecdn.net'].includes(url.hostname));
+    const name=url.pathname.split('/').at(-1);
+    assert.ok(payloads.has(name));
+    if(behavior.denied) return new Response(null,{status:behavior.denied});
+    if(url.hostname==='edge.forgecdn.net')return new Response(null,{status:302,
+      headers:{location:behavior.redirect||'https://mediafilez.forgecdn.net'+url.pathname}});
+    const bytes=payloads.get(name);
+    if(behavior.badBytes===name)return new Response(Buffer.alloc(bytes.length,0x61),{status:200});
+    return new Response(bytes,{status:200});
+  }});
+  await core.init();
+  const id=randomUUID(),dir=join(root,'instances',id);
+  await mkdir(join(dir,'mods'),{recursive:true});
+  await atomicJson(join(dir,'instance.json'),{schema:1,id,name:'Offline MCIM install',createdAt:new Date().toISOString(),
+    game:'1.21.1',loader:'fabric',status:'installed'});
+  await atomicJson(join(dir,'version.json'),{id:'1.21.1',javaVersion:{majorVersion:21}});
+  const content=new Modrinth(core,undefined,new CurseForgeMcim180(core,{registered:[PRODUCT_NAME],now:()=>now}));
+  content.updates=new ModUpdates(core,content);
+  const workflow=new Workflows(core,content);
+  const preview=(excluded=[])=>content.preview(id,'cf-456789-987654',[],excluded,true,mcimProvider180);
+  const cdnRequests=()=>requests.filter(url=>url.origin!==namespace);
+  return {id,dir,selected,required,top,dep,behavior,preview,requests,cdnRequests,payloads,content,workflow};
+}
+
+test(PRODUCT_NAME+' fixture: workflow installs exact CDN bytes and required dependency as one transaction',async t=>{
+  const f=await automaticFixture(t),plan=await f.preview();
+  assert.deepEqual(plan.blockers,[]);
+  assert.equal(plan.required.length,1);
+  assert.deepEqual(plan.files.map(row=>row.versionId),['cf-456789-987654','cf-567890-987656']);
+  assert.equal(f.cdnRequests().length,0);
+  const done=await f.workflow.startContent(f.id,plan);
+  assert.equal(done.state,'done');
+  assert.equal(f.cdnRequests().length,4);
+  for(const item of [f.selected,f.required]){
+    const landed=await readFile(join(f.dir,'mods',item.fileName));
+    assert.deepEqual(landed,f.payloads.get(item.fileName));
+    assert.equal(landed.length,item.fileLength);
+    assert.equal(createHash('sha1').update(landed).digest('hex'),item.hashes[0].value);
+  }
+  assert.equal((await f.content.list(f.id)).filter(row=>row.managed&&row.enabled&&!row.missing).length,2);
+  const requestCount=f.requests.length;
+  const updates=await f.content.updates.scan(f.id);
+  assert.equal(updates.rows.filter(row=>row.error?.includes('CurseForge')).length,2);
+  assert.equal(f.requests.length,requestCount);
+});
+
+test('MCIM refuses skipped or unapproved dependencies and rechecks permission before file requests',async t=>{
+  const f=await automaticFixture(t);
+  assert.match((await f.preview(['cf-456789-987654:0'])).blockers.join(' '),/every author-declared/);
+  f.dep.allowModDistribution=undefined;
+  assert.match((await f.preview()).blockers.join(' '),/Third-party download unavailable/);
+  f.dep.allowModDistribution=true;
+  const plan=await f.preview();
+  f.top.allowModDistribution=false;
+  await assert.rejects(f.workflow.startContent(f.id,plan),/authorization.*changed/i);
+  assert.ok(!f.cdnRequests().some(url=>url.pathname.endsWith(archiveName)));
+  assert.deepEqual(await f.content.list(f.id),[]);
+});
+
+test('MCIM rejects invented CDN paths, denied requests, and invalid bytes without touching the instance',async t=>{
+  const f=await automaticFixture(t);
+  f.selected.downloadUrl='https://edge.forgecdn.net.evil.example/files/123/456/'+archiveName;
+  assert.ok((await f.preview()).blockers.length);
+  f.selected.downloadUrl='https://edge.forgecdn.net/files/100/987654/'+archiveName;
+  for(const denied of [401,403]){
+    f.behavior.denied=denied;
+    const plan=await f.preview(),old=f.cdnRequests().length;
+    await assert.rejects(f.workflow.startContent(f.id,plan),/Open the official file page/);
+    assert.ok(f.cdnRequests().slice(old).every(url=>url.hostname==='edge.forgecdn.net'));
+    await f.workflow.dismissContent(f.id);
+  }
+  delete f.behavior.denied;
+  f.behavior.redirect='https://mediafilez.forgecdn.net/files/000/001/'+archiveName;
+  const plan=await f.preview(),before=f.cdnRequests().length;
+  await assert.rejects(f.workflow.startContent(f.id,plan),/Open the official file page/);
+  assert.ok(f.cdnRequests().slice(before).every(url=>url.hostname==='edge.forgecdn.net'));
+  await f.workflow.dismissContent(f.id);
+  delete f.behavior.redirect;
+  f.behavior.badBytes=f.selected.fileName;
+  await assert.rejects(f.workflow.startContent(f.id,await f.preview()),/Open the official file page/);
+  assert.deepEqual(await f.content.list(f.id),[]);
+  const attempts=f.cdnRequests().length;
+  f.selected.hashes=[{algo:1,value:'b'.repeat(40)}];
+  await assert.rejects(f.workflow.retry(f.id),/approved CurseForge files changed/);
+  assert.equal(f.cdnRequests().length,attempts);
 });

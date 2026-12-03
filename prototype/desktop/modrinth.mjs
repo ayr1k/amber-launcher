@@ -2,7 +2,7 @@ import {contentTarget170,assertContentTarget170} from './content-target170.mjs';
 import {ContentApiSources} from './content-sources176.mjs';
 import {carryCurseForgeApproval} from './curseforge-delivery176.mjs';
 import {CurseForge141,cfProject} from './curseforge141.mjs';
-import {CurseForgeMcim180,mcimProvider180} from './curseforge-mcim180.mjs';
+import {CurseForgeMcim180,mcimProvider180,mcimFileAddress180,mcimCdnApproval180} from './curseforge-mcim180.mjs';
 // SPDX-License-Identifier: MPL-2.0
 import {instanceLoaders,compareContentVersions} from './compatibility.mjs';
 import { readFile, readdir, copyFile, rename, unlink, constants, lstat } from 'node:fs/promises';
@@ -31,7 +31,7 @@ export class Modrinth {
   if(provider==='curseforge'||provider===mcimProvider180){
    const {item}=await this.core.metadata(instanceId);
    const catalogue=provider===mcimProvider180?this.mcim:this.curseforge;
-   return {...await catalogue.search(item,{query,type,offset,category,sort},options),...(source?{source}:{})};
+   return {...await catalogue.search(item,{query,type,offset,category,sort,pageSize:provider===mcimProvider180?50:20},options),...(source?{source}:{})};
   }
   if(!['relevance','downloads','follows','newest','updated'].includes(sort))throw Error('不支持的排序方式。');
   if(category){
@@ -48,37 +48,53 @@ export class Modrinth {
  compatible(v,item,type){return v.game_versions?.includes(item.game)&&(type!=='mod'||instanceLoaders(item).some(t=>v.loaders?.includes(t)))&&v.environment!=='dedicated_server_only'&&v.environment!=='server_only';}
  async versions(instanceId,project,provider){const {item}=await this.core.metadata(instanceId);if(provider===mcimProvider180&&!cfProject(project))throw Error('Invalid CurseForge project');if(cfProject(project))return (provider===mcimProvider180?this.mcim:this.curseforge).versions(project,{game:item.game,loader:item.loader});const p=await this.api('project/'+id(project));if(p.project_type!=='modpack'&&!Object.hasOwn(folders,p.project_type))throw Error('此内容类型暂不支持直接安装。');const query=new URLSearchParams({game_versions:JSON.stringify([item.game]),include_changelog:'false',...(p.project_type==='mod'?{loaders:JSON.stringify(instanceLoaders(item))}:{})});return (await this.api(`project/${id(project)}/version?${query}`)).filter(v=>this.compatible(v,item,p.project_type)).sort((a,b)=>compareContentVersions(a,b,item.loader));}
  async manifest(dir){try{return JSON.parse(await readFile(join(dir,'content.json'),'utf8'));}catch(e){if(e.code==='ENOENT')return {schema:1,files:[]};throw e;}}
- async preview(instanceId,versionId,selectedOptional=[],excludedRequired=[],interactive=false){
+ async preview(instanceId,versionId,selectedOptional=[],excludedRequired=[],interactive=false,provider){
+  const mcim=provider===mcimProvider180;
+  const lookup=(path,exactFile=false)=>mcim?this.mcim.route(path,{exactFile}):this.api(path);
+  const releaseVersions=project=>this.versions(instanceId,project,provider);
   if(!Array.isArray(selectedOptional)||selectedOptional.length>100||selectedOptional.some(k=>typeof k!=='string'||k.length>220))throw Error('可选依赖选择无效');if(!Array.isArray(excludedRequired)||excludedRequired.length>100||excludedRequired.some(k=>typeof k!=='string'||k.length>220))throw Error('必需依赖选择无效');const selected=new Set(selectedOptional),excluded=new Set(excludedRequired),optional=[],required=[],blockers=[];
   const metadata=await this.core.metadata(instanceId),{item,dir}=metadata,target170=await contentTarget170(this.core,instanceId,metadata),installed=await this.manifest(dir),chosen=new Map(),warnings=[],incompatible=[];
   const visit=async(version,expected)=>{
-   const v=await this.api('version/'+id(version));if(expected&&v.project_id!==expected)throw Error('依赖项目与版本不匹配。');
+   const v=await lookup('version/'+id(version),true);if(!v)throw Error('MCIM requires a CurseForge file ID.');if(expected&&v.project_id!==expected)throw Error('依赖项目与版本不匹配。');
    if(chosen.has(v.project_id)){if(chosen.get(v.project_id).versionId!==v.id)throw Error('依赖要求冲突：同一项目需要两个不同版本。');return;}
    if(chosen.size>=100)throw Error('依赖超过 100 项，请分批安装。');
-   const p=await this.api('project/'+id(v.project_id));const type=p.project_type;
+   const p=await lookup('project/'+id(v.project_id));const type=p.project_type;
    if(!Object.hasOwn(folders,type)||!this.compatible(v,item,type))throw Error(`${p.title} 没有适配 ${item.game} / ${item.loader} 的客户端版本。`);
    const f=v.files?.find(f=>f.primary)||v.files?.[0];if(!f||! /^[a-f0-9]{40}$/.test(f.hashes?.sha1)||!Number.isSafeInteger(f.size)||f.size<=0)throw Error('内容缺少有效的文件校验信息。');
    if(f.filename.includes('/')||f.filename.includes('\\')||!(type==='mod'?/\.(jar|litemod)$/i:/\.zip$/i).test(f.filename))throw Error('不支持的内容文件名。');
-   const relative=folders[type]+'/'+f.filename;safePath(dir,relative);if(!f.url||p.distribution===false)throw Error(`Third-party download unavailable (${v.project_id} / ${v.id}); use the project page. / 未提供第三方下载，请查看项目页。`);safeURL(f.url);
+   const relative=folders[type]+'/'+f.filename;safePath(dir,relative);if(!f.url||(mcim?p.distribution!==true:p.distribution===false))throw Error(`Third-party download unavailable (${v.project_id} / ${v.id}); use the project page. / 未提供第三方下载，请查看项目页。`);safeURL(f.url);
+   const url=mcim?mcimFileAddress180(f.url,f.filename):f.url;
+   const mcimApproval=mcim?{contentProvider:mcimProvider180,[mcimCdnApproval180]:async(file,signal)=>{
+    const currentProject=await this.mcim.project(file.projectId,{signal});
+    const current=await this.mcim.version(file.versionId,{exactFile:true,signal});
+    const asset=current.files[0];
+    if(currentProject.distribution!==true||currentProject.project_type!==type||current.project_id!==file.projectId||!this.compatible(current,item,type)||
+       asset.filename!==f.filename||asset.size!==file.size||asset.hashes.sha1!==file.hash||
+       JSON.stringify(current.dependencies)!==JSON.stringify(file.dependencies)||mcimFileAddress180(asset.url,asset.filename)!==url) {
+     throw Object.assign(Error('CurseForge authorization or file metadata changed. Open the official file page.'),{status:403});
+    }
+    return url;
+   }}:{};
    const old=installed.files.find(x=>x.projectId===v.project_id);
    if(old&&(old.versionId!==v.id||old.hash!==f.hashes.sha1))throw Error(`${p.title} 已安装其他版本；请在“已安装内容”中将旧版本移至回收目录，再安装新版本。`);
-   chosen.set(v.project_id,{...carryCurseForgeApproval(f,p),projectId:v.project_id,versionId:v.id,title:p.title,version:v.version_number,type,relative,hash:f.hashes.sha1,size:f.size,url:f.url,dependencies:v.dependencies||[],ignoredRequired:(v.dependencies||[]).flatMap((d,i)=>d.dependency_type==='required'&&excluded.has(depKey(v,i))?[depKey(v,i)]:[])});
+   chosen.set(v.project_id,{...carryCurseForgeApproval(f,p),...mcimApproval,projectId:v.project_id,versionId:v.id,title:p.title,version:v.version_number,type,relative,hash:f.hashes.sha1,size:f.size,url,dependencies:v.dependencies||[],ignoredRequired:(v.dependencies||[]).flatMap((d,i)=>d.dependency_type==='required'&&excluded.has(depKey(v,i))?[depKey(v,i)]:[])});
    for(const d of v.dependencies||[]){
     if(d.dependency_type==='incompatible'){incompatible.push({...d,owner:p.title});continue;}
     if(d.dependency_type==='optional'){
      if(optional.length>=100)throw Error('可选依赖过多，请分批安装。');
      const key=v.id+':'+(v.dependencies||[]).indexOf(d);let dep=null,title=d.file_name||d.project_id||d.version_id||'外部依赖',reason='';
-     try{dep=d.version_id;if(!dep&&d.project_id)dep=installed.files.find(f=>f.projectId===d.project_id)?.versionId||(await this.versions(instanceId,d.project_id))[0]?.id;if(!dep)throw Error('没有兼容发行版或需要手动获取');const dv=await this.api('version/'+id(dep)),dp=await this.api('project/'+id(dv.project_id));title=dp.title;if(d.project_id&&dv.project_id!==d.project_id||!Object.hasOwn(folders,dp.project_type)||!this.compatible(dv,item,dp.project_type))throw Error('没有兼容当前实例的版本');}catch(e){reason=e.message;}
+     try{dep=d.version_id;if(!dep&&d.project_id)dep=installed.files.find(f=>f.projectId===d.project_id)?.versionId||(await releaseVersions(d.project_id))[0]?.id;if(!dep)throw Error('没有兼容发行版或需要手动获取');const dv=await lookup('version/'+id(dep)),dp=await lookup('project/'+id(dv.project_id));title=dp.title;if(d.project_id&&dv.project_id!==d.project_id||!Object.hasOwn(folders,dp.project_type)||!this.compatible(dv,item,dp.project_type))throw Error('没有兼容当前实例的版本');}catch(e){reason=e.message;}
      optional.push({key,title,owner:p.title,available:!reason,reason,selected:selected.has(key)});
      if(selected.has(key)){if(reason)throw Error('可选依赖 '+title+'：'+reason);await visit(dep,d.project_id);}continue;
     }
     if(d.dependency_type!=='required')continue;
     if(required.length>=100)throw Error('依赖选项超过 100 项');
     const key=depKey(v,v.dependencies.indexOf(d)),row={key,title:d.file_name||d.project_id||d.version_id||'外部依赖',owner:p.title,selected:!excluded.has(key),available:true,reason:''};required.push(row);
+    if(mcim&&excluded.has(key)){const message='MCIM installs require every author-declared required dependency.';if(!interactive)throw Error(message);blockers.push(message);continue;}
     if(excluded.has(key)){warnings.push(`已跳过「${p.title}」声明的必需依赖：${row.title}。游戏可能无法启动；已安装的文件不会因此删除。`);continue;}
-    try{let dep=d.version_id;if(!dep&&d.project_id)dep=installed.files.find(f=>f.projectId===d.project_id)?.versionId||(await this.versions(instanceId,d.project_id))[0]?.id;
+    try{let dep=d.version_id;if(!dep&&d.project_id)dep=installed.files.find(f=>f.projectId===d.project_id)?.versionId||(await releaseVersions(d.project_id))[0]?.id;
      if(!dep)throw Error(`${p.title} 的必需依赖找不到兼容版本：${row.title}`);
-     const dv=await this.api('version/'+id(dep)),dp=await this.api('project/'+id(dv.project_id));row.title=dp.title;
+     const dv=await lookup('version/'+id(dep)),dp=await lookup('project/'+id(dv.project_id));row.title=dp.title;
      await visit(dep,d.project_id);
     }catch(e){row.available=false;row.reason=e.message;if(!interactive)throw e;blockers.push(e.message);}
 
@@ -92,7 +108,7 @@ export class Modrinth {
   for(const d of incompatible){const conflict=[...files,...installed.files.filter(f=>f.enabled!==false)].find(f=>d.version_id?f.versionId===d.version_id:f.projectId===d.project_id);if(conflict){const message=`「${d.owner}」与「${conflict.title}」声明不兼容。请到已安装内容停用其中一个，再重新检查依赖。`;if(!interactive)throw Error(message);blockers.push(message);}}
   const paths=new Set();for(const f of files){const key=f.relative.toLowerCase();if(paths.has(key))throw Error('依赖文件名冲突。');paths.add(key);}
   warnings.push('兼容性来自作者声明；无法保证所有模组组合均可运行。光影需要 Iris 或 OptiFine 等对应支持。');
-  const plan={id:randomUUID(),rootVersionId:versionId,selectedOptional:[...selected],excludedRequired:[...excluded],required,blockers,compatible:!blockers.length,instanceId,manifestStamp:manifestStamp(installed),game:item.game,loader:item.loader,loaderVersion:item.loaderVersion,loaderSha1:item.loaderSha1,files,warnings,optional,expiresAt:Date.now()+600000};await assertContentTarget170(this.core,instanceId,target170);plan.target170=target170;this.plans.set(plan.id,plan);for(const [key,v]of this.plans)if(v.expiresAt<Date.now())this.plans.delete(key);return plan;
+  const plan={id:randomUUID(),rootVersionId:versionId,...(mcim?{contentProvider:mcimProvider180}:{}),selectedOptional:[...selected],excludedRequired:[...excluded],required,blockers,compatible:!blockers.length,instanceId,manifestStamp:manifestStamp(installed),game:item.game,loader:item.loader,loaderVersion:item.loaderVersion,loaderSha1:item.loaderSha1,files,warnings,optional,expiresAt:Date.now()+600000};await assertContentTarget170(this.core,instanceId,target170);plan.target170=target170;this.plans.set(plan.id,plan);for(const [key,v]of this.plans)if(v.expiresAt<Date.now())this.plans.delete(key);return plan;
  }
  async install(instanceId,planId){
   const plan=this.plans.get(planId);if(!plan||plan.instanceId!==instanceId||plan.expiresAt<Date.now())throw Error('安装预览已过期，请重新预览。');
@@ -102,7 +118,7 @@ export class Modrinth {
   await assertContentTarget170(this.core,instanceId,plan.target170);return this.core.startJob(instanceId,'content',async(job,signal)=>{
    const manifest=await this.manifest(dir),before=structuredClone(manifest),pending=[],reactivate=[];
    if(manifestStamp(manifest)!==plan.manifestStamp)throw Error('已安装内容发生变化，请重新检查依赖后安装。');
-   for(const f of plan.files){const path=safePath(dir,f.relative);await ensureParents(dir,path);const old=manifest.files.find(x=>x.projectId===f.projectId);if(old){const current=safePath(dir,old.relative+(old.enabled===false?'.disabled':''));if(old.versionId===f.versionId&&await verified({...old,path:current})){old.ignoredRequired=f.ignoredRequired||[];if(old.enabled===false){reactivate.push({old,current,target:path});}continue;}throw Error(`${f.title} 的现有文件已更改或缺失，请先整理实例。`);}try{await lstat(path);throw Error(`已有同名文件：${f.relative}，请先在实例目录处理。`);}catch(e){if(e.code!=='ENOENT')throw e;}pending.push(f);}
+   for(const f of plan.files){const path=safePath(dir,f.relative);await ensureParents(dir,path);const old=manifest.files.find(x=>x.projectId===f.projectId);if(old){const current=safePath(dir,old.relative+(old.enabled===false?'.disabled':''));if(old.versionId===f.versionId&&await verified({...old,path:current})){await f[mcimCdnApproval180]?.(f,signal);old.ignoredRequired=f.ignoredRequired||[];if(old.enabled===false){reactivate.push({old,current,target:path});}continue;}throw Error(`${f.title} 的现有文件已更改或缺失，请先整理实例。`);}try{await lstat(path);throw Error(`已有同名文件：${f.relative}，请先在实例目录处理。`);}catch(e){if(e.code!=='ENOENT')throw e;}pending.push(f);}
    job.total=pending.length;job.phase='下载内容及所选依赖';
    const downloads=pending.map(f=>({...f,path:safePath(this.core.root,'content-cache/'+f.hash),label:f.title}));
    await downloadPool(downloads,{root:this.core.root,fetcher:this.core.fetcher,signal,threads:this.core.downloadThreads||8,onBytes:n=>job.transferred+=n,onFile:()=>job.completed++});signal.throwIfAborted();

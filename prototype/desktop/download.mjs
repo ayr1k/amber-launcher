@@ -15,6 +15,7 @@ import { pipeline } from 'node:stream/promises';
 import {retryAfter,networkReason} from './network.mjs';
 import {SourceHealth,contentFailure,filePlatform,fileSource,readContentJson} from './content-sources176.mjs';
 import {authorizedCurseForgeURL,curseForgeFileURL} from './curseforge-delivery176.mjs';
+import {fetchMcimCdn180,mcimCdnApproval180,mcimProvider180} from './curseforge-mcim180.mjs';
 
 const hosts=new Set(['cdn.mysql.com','nya.globalslb.net','meta.quiltmc.org','maven.quiltmc.org','api.curseforge.com','edge.forgecdn.net','mediafilez.forgecdn.net','fill.papermc.io','fill-data.papermc.io','api.github.com','repo.maven.apache.org','repo.mumfrey.com','api.modrinth.com','cdn.modrinth.com','maven.minecraftforge.net','maven.neoforged.net','files.minecraftforge.net','dl.liteloader.com','repo.spongepowered.org','meta.fabricmc.net','maven.fabricmc.net','authlib-injector.yushi.moe','piston-meta.mojang.com','piston-data.mojang.com','launcher.mojang.com','launchermeta.mojang.com','libraries.minecraft.net','resources.download.minecraft.net','api.adoptium.net','github.com','release-assets.githubusercontent.com','objects.githubusercontent.com']);
 export function safeURL(value){const u=new URL(value);if(u.protocol!=='https:'||!(hosts.has(u.hostname)||u.hostname==='amber.ayuki-ayr1k.com'&&!u.search&&!u.hash&&/^\/mirror\/v1\/(?:amber|ambere)\/\d+\.\d+\.\d+\/[A-Za-z0-9.-]+$/.test(u.pathname))||u.port||u.username||u.password)throw new Error('下载地址不在官方来源列表中。');return u.href;}
@@ -131,7 +132,9 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
     network?.event(file,event);return result;
   }
   const auto=isContent&&(network?.settings.contentMode||'auto')==='auto';
-  const allowFallback=auto&&network?.settings.fallback!==false;
+  const mcim=file.contentProvider===mcimProvider180;
+  if(mcim&&typeof file[mcimCdnApproval180]!=='function')throw Error('MCIM file needs a new verified preview. Open the official file page.');
+  const allowFallback=!mcim&&auto&&network?.settings.fallback!==false;
   const original=file.url, curseForgeAsset=platform==='curseforge'||hasCurseForgeIdentity(file);
   let authorizedEdgeURL, approvedTransfer, first=original, replacePartial=false;
   if(curseForgeAsset){
@@ -139,12 +142,13 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
    if(!selected)throw Object.assign(Error('CurseForge file address could not be verified. Preview it again or open the project page. / 无法验证 CurseForge 文件地址，请重新预览或打开项目页。'),{code:'CURSEFORGE_DISTRIBUTION',status:403});
    await network?.gate(signal);
    const timeout=AbortSignal.timeout(9500), authorizationSignal=signal?AbortSignal.any([signal,timeout]):timeout;
-   authorizedEdgeURL=await authorizedCurseForgeURL(file,{fetcher,request:officialFetch,signal:authorizationSignal});
+   authorizedEdgeURL=mcim?await file[mcimCdnApproval180](file,authorizationSignal):
+     await authorizedCurseForgeURL(file,{fetcher,request:officialFetch,signal:authorizationSignal});
    if(authorizedEdgeURL!==selected){
     if(!allowFallback)throw Error('CurseForge changed the selected file address. Preview the file again. / CurseForge 已更新文件地址，请重新预览。');
     replacePartial=true;meter?.fallback(new URL(original).hostname,new URL(authorizedEdgeURL).hostname);
    }
-   approvedTransfer=approvedCurseForgeTransferURL(file.versionId);
+   approvedTransfer=mcim?null:approvedCurseForgeTransferURL(file.versionId);
    first=approvedTransfer||authorizedEdgeURL;
   }
   if(await verified(file))return complete({cached:true},{bytes:file.size||0,phase:'cached'});
@@ -201,13 +205,14 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
        if(cooldown>0)throw Object.assign(Error('Rate limited / 请求过于频繁'),{status:429,retryAfterMs:cooldown,cooldown:true});
        connectTimer=setTimeout(()=>controller.abort(Object.assign(Error('Connection timed out / 连接超时'),{code:'IDLE'})),allowFallback&&choices.length?6000:12000);
       }
-      const r=approvedTransfer?await fetchApprovedCurseForge(approvedTransfer,{signal:combined,fetcher,transfer:true,offset}):
+      const r=mcim?await fetchMcimCdn180(current,{signal:combined,fetcher,offset}):
+        approvedTransfer?await fetchApprovedCurseForge(approvedTransfer,{signal:combined,fetcher,transfer:true,offset}):
        await officialFetch(current,{signal:combined,fetcher,publicFile:isContent,authorizedEdgeURL,
         onHop:isContent?url=>visited.add(url):undefined,
         headers:{'Accept-Encoding':'identity',...(offset?{Range:`bytes=${offset}-`}:{})}});
       clearTimeout(connectTimer);
       headMs=Date.now()-started;
-      if(isContent)network?.event(file,{source:responseOrigins.get(r),phase:'downloading'});
+      if(isContent)network?.event(file,{source:responseOrigins.get(r)||(mcim?new URL(r.url||current).hostname:undefined),phase:'downloading'});
       if(r.status===206){const range=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get('content-range')||'');if(!range||+range[1]!==offset||+range[2]<offset||+range[2]>=+range[3]||file.size&&+range[3]!==file.size){await r.body?.cancel();throw Object.assign(Error('Invalid resume response / 续传响应无效'),{code:'CHECKSUM'});}}
       else if(offset){meter?.fallback('续传','完整请求');offset=0;await rm(temporary,{force:true});onBytes(-credited);credited=0;network?.event(file,{bytes:0,resumed:false,phase:'restarting'});}
       closeStream=meter?.stream(file.path,1,sourceOf(r),offset>0);
@@ -296,6 +301,7 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
       if(attempt<2){clearTimeout(idle);await delay(Math.max(e.retryAfterMs||0,400*2**attempt),undefined,{signal});}
     }finally{clearTimeout(idle);clearTimeout(connectTimer);untrack?.();}
   }
+  if(mcim)throw Object.assign(Error('CurseForge CDN download failed. Open the official file page. / CurseForge 下载失败，请打开官方文件页。'),{cause:last,code:last?.code||'CURSEFORGE_MCIM_DOWNLOAD',status:last?.status});
   if(curseForgeAsset&&last.status===401)throw Object.assign(Error(`CurseForge CDN authentication failed (${file.versionId}). Try the official installer or check for a launcher update. / CurseForge 文件鉴权失败，请使用官方安装包或检查启动器更新。`),{code:'CURSEFORGE_CDN_AUTH',status:401});
   const reason=networkReason(last),help={restricted:'来源拒绝访问，请查看文件页面或检查来源设置。',missing:'来源暂时没有此文件，请切换来源或稍后重试。','rate-limited':'来源请求过多，请稍后继续下载。',timeout:'连接或传输超时，请检查网络后继续下载。',checksum:'文件校验未通过，未安装此文件，请切换来源后重试。',connection:'下载连接中断，已保留可续传片段，请检查网络后继续。'};
   throw Object.assign(new Error(`${file.label||'文件'}：${help[reason]} (${isContent?[file.versionId,...failures].filter(Boolean).join(' → '):last.message})`),{code:'DOWNLOAD_'+reason.toUpperCase(),status:last.status});

@@ -519,7 +519,7 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
   handle('amber:content-search', (id, options) => content.search(id, options));
   handle('amber:content-versions', (id, p, provider) => content.versions(id, p, provider));
   handle('amber:curseforge-web-open', (target) => shell.openExternal(curseForgeOfficialPage180(target)));
-  handle('amber:content-preview', (id, v, optional, excluded) => content.preview(id, v, optional, excluded, true));
+  handle('amber:content-preview', (id, v, optional, excluded, provider) => content.preview(id, v, optional, excluded, true, provider));
   handle('amber:content-dismiss', (id) => workflows.dismissContent(id));
   handle('amber:content-install', (id, p) => {const plan = content.plans.get(p);if (!plan || plan.instanceId !== id || plan.expiresAt < Date.now()) throw Error('预览已过期，请重新检查');return workflows.startContent(id, plan);});
   handle('amber:content-list', (id) => content.list(id));

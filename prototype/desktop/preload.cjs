@@ -202,7 +202,7 @@ function libraryApi170(scope){const invoke=(channel,...args)=>ipcRenderer.invoke
   contentSearch: (id,o) => invoke('amber:content-search',id,{provider:o?.provider,query:o?.query,type:o?.type,offset:o?.offset,category:o?.category,sort:o?.sort}),
   contentVersions: (id,p,provider) => invoke('amber:content-versions',id,p,provider),
   openCurseForgeWeb: target => invoke('amber:curseforge-web-open',target),
-  contentPreview: (id,v,optional,excluded) => invoke('amber:content-preview',id,v,optional,excluded),
+  contentPreview: (id,v,optional,excluded,provider) => invoke('amber:content-preview',id,v,optional,excluded,provider),
   dismissContent:id=>invoke('amber:content-dismiss',id),
   contentInstall: (id,p) => invoke('amber:content-install',id,p),
   contentList: id => invoke('amber:content-list',id),
