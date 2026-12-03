@@ -115,7 +115,7 @@ async function useProfile(temp, product, executablePath, label, test) {
     assert.equal(await page.locator('.desktop-app').getAttribute('data-edition'),product.toLowerCase());
     phase = product + ' ' + label + ' content entry point';
     await page.locator('.primary-nav').getByRole('button',{name:/^(Downloads|Content download)$/}).click();
-    return await test({app,page,id,directory,pid:child.pid});
+    return await test({app,page,id,directory});
   } finally {
     await Promise.race([app.close().catch(() => {}),wait(5000)]);
     if (child.exitCode === null && child.signalCode === null) child.kill();
@@ -198,23 +198,23 @@ async function online({page,id,directory}, product) {
   return file;
 }
 
-async function localImport({app,page,id,directory,pid}, source, product) {
+async function localImport({app,page,id,directory}, source, product) {
   phase = product + ' native local import';
   await page.getByRole('button',{name:/^Installed content/}).click();
   const panel = page.locator('.mod-import');
   await panel.locator('.mod-import-settings summary').click();
   await panel.locator('.import-source-option input').uncheck();
   phase = product + ' native dialog owner';
-  const ownerHandle = await app.evaluate(({BrowserWindow}) => {
+  const owner = await app.evaluate(({BrowserWindow}) => {
     const win = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().startsWith('amber://app/'));
     win.focus();
-    return win.getNativeWindowHandle().readBigUInt64LE().toString();
+    return {handle:win.getNativeWindowHandle().readUInt32LE(),processId:process.pid};
   });
   phase = product + ' native local file picker';
   await panel.locator('button.secondary').first().click();
   try {
     const {stdout} = await run('powershell.exe',['-NoProfile','-STA','-File',join(process.cwd(),'scripts','qa-native-file-picker180.ps1'),
-      '-OwnerHandle',ownerHandle,'-OwnerProcessId',String(pid),'-Selection',source],
+      '-OwnerHandle',String(owner.handle),'-OwnerProcessId',String(owner.processId),'-Selection',source],
       {windowsHide:true,timeout:23000});
     console.log(product + ' ' + stdout.trim().split(/\r?\n/).filter(line=>line.startsWith('NATIVE_PICKER_')).join(' | '));
   } catch (error) {
@@ -236,6 +236,7 @@ async function main() {
   assert.equal(process.env.AMBER_TEST_RUNNER,'github-hosted');
   assert.equal(process.platform,'win32');
   assert.match(process.env.AMBER_TASK_HEAD ?? '',/^[a-f\d]{40}$/);
+  const nativeOnly = process.argv.includes('--native-only');
   const temp = await mkdtemp(join(await realpath(process.env.RUNNER_TEMP),'amber-mcim-install-'));
   const hosts = join(process.env.SystemRoot,'System32','drivers','etc','hosts');
   const originalHosts = await readFile(hosts);
@@ -271,8 +272,10 @@ async function main() {
       reportFailure(error);
       nativeImportFailed = true;
     }
-    for (const product of products) {
-      await useProfile(temp,product,installed.get(product),'download',context => online(context,product));
+    if (!nativeOnly) {
+      for (const product of products) {
+        await useProfile(temp,product,installed.get(product),'download',context => online(context,product));
+      }
     }
     if (nativeImportFailed) {
       phase = 'native import incomplete';

@@ -8,9 +8,10 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:AMBER_TEST_RUNNER -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
   throw 'A disposable hosted Windows desktop is required'
 }
-$stage = 'bind desktop and owner'
+$stage = 'load UI Automation assemblies'
 try {
   Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $stage = 'compile window lookup'
   Add-Type -TypeDefinition @"
 using System;
 using System.Collections.Generic;
@@ -45,8 +46,10 @@ public static class AmberFilePicker {
     }
 }
 "@
+  $stage = 'check native window process'
   $owner = [IntPtr]::new($OwnerHandle)
   if ([AmberFilePicker]::ProcessId($owner) -ne $OwnerProcessId) { throw 'Owner process mismatch' }
+  $stage = 'check desktop session'
   if ((Get-Process -Id $OwnerProcessId).SessionId -ne (Get-Process -Id $PID).SessionId) { throw 'Picker session mismatch' }
   $stage = 'find owned modal dialog'
   $dialog = $null
@@ -85,6 +88,6 @@ public static class AmberFilePicker {
   $invoke.Invoke()
   Write-Output 'NATIVE_PICKER_INVOKED_OPEN'
 } catch {
-  Write-Output ('NATIVE_PICKER_STOPPED ' + $stage)
+  Write-Output ('NATIVE_PICKER_STOPPED ' + $stage + ' ' + $_.Exception.GetType().Name)
   exit 1
 }
