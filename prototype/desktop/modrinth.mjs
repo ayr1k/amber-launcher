@@ -2,6 +2,7 @@ import {contentTarget170,assertContentTarget170} from './content-target170.mjs';
 import {ContentApiSources} from './content-sources176.mjs';
 import {carryCurseForgeApproval} from './curseforge-delivery176.mjs';
 import {CurseForge141,cfProject} from './curseforge141.mjs';
+import {CurseForgeMcim180,mcimProvider180} from './curseforge-mcim180.mjs';
 // SPDX-License-Identifier: MPL-2.0
 import {instanceLoaders,compareContentVersions} from './compatibility.mjs';
 import { readFile, readdir, copyFile, rename, unlink, constants, lstat } from 'node:fs/promises';
@@ -16,7 +17,7 @@ const ignored=(file,d,index)=>d.dependency_type==='required'&&(file.ignoredRequi
 const folders={mod:'mods',resourcepack:'resourcepacks',shader:'shaderpacks'};
 const id=v=>{if(typeof v!=='string'||!/^[-\w]{1,100}$/.test(v))throw Error('无效项目或版本 ID。');return v;};
 export class Modrinth {
- constructor(core,sources=new ContentApiSources(core,officialFetch)){this.core=core;this.sources=sources;this.curseforge=new CurseForge141(core,sources);this.plans=new Map();}
+ constructor(core,sources=new ContentApiSources(core,officialFetch),mcim=new CurseForgeMcim180(core)){this.core=core;this.sources=sources;this.curseforge=new CurseForge141(core,sources);this.mcim=new CurseForge141(core,mcim);this.plans=new Map();}
  async api(path,options={}){
   const cf=await this.curseforge.route(path,options);
   if(cf!==undefined)return cf;
@@ -24,12 +25,13 @@ export class Modrinth {
    :path.startsWith('tag/')||/^project\/[^/]+\/version(?:\?|$)/.test(path)?Array.isArray:undefined;
   return this.sources.json('modrinth',path,{...options,validate});
  }
- async categories(provider){if(provider==='curseforge')return this.curseforge.categories();if(!this.categoryCache){const rows=await this.api('tag/category');if(!Array.isArray(rows))throw Error('分类目录暂时不可用，请重试。');this.categoryCache=rows.filter(c=>typeof c.name==='string'&&/^[a-z0-9-]+$/.test(c.name)&&['mod','modpack','resourcepack','shader'].includes(c.project_type)).map(({name,project_type,header})=>({name,project_type,header}));}return this.categoryCache;}
+ async categories(provider){if(provider===mcimProvider180)return this.mcim.categories();if(provider==='curseforge')return this.curseforge.categories();if(!this.categoryCache){const rows=await this.api('tag/category');if(!Array.isArray(rows))throw Error('分类目录暂时不可用，请重试。');this.categoryCache=rows.filter(c=>typeof c.name==='string'&&/^[a-z0-9-]+$/.test(c.name)&&['mod','modpack','resourcepack','shader'].includes(c.project_type)).map(({name,project_type,header})=>({name,project_type,header}));}return this.categoryCache;}
  async search(instanceId,{query='',type='mod',offset=0,category='',sort='relevance',provider='modrinth'}={}){let source;
   const options={status:row=>{source=row;}};
-  if(provider==='curseforge'){
+  if(provider==='curseforge'||provider===mcimProvider180){
    const {item}=await this.core.metadata(instanceId);
-   return {...await this.curseforge.search(item,{query,type,offset,category,sort},options),...(source?{source}:{})};
+   const catalogue=provider===mcimProvider180?this.mcim:this.curseforge;
+   return {...await catalogue.search(item,{query,type,offset,category,sort},options),...(source?{source}:{})};
   }
   if(!['relevance','downloads','follows','newest','updated'].includes(sort))throw Error('不支持的排序方式。');
   if(category){
@@ -44,7 +46,7 @@ export class Modrinth {
   const data=await this.api('search?'+params,options);return {...(source?{source}:{}),hits:data.hits.map(p=>({id:p.project_id,icon:validIcon(p.icon_url),type:p.project_type,title:p.title,description:p.description,author:p.author,downloads:p.downloads})),total:data.total_hits};
  }
  compatible(v,item,type){return v.game_versions?.includes(item.game)&&(type!=='mod'||instanceLoaders(item).some(t=>v.loaders?.includes(t)))&&v.environment!=='dedicated_server_only'&&v.environment!=='server_only';}
- async versions(instanceId,project){const {item}=await this.core.metadata(instanceId);if(cfProject(project))return this.curseforge.versions(project,{game:item.game,loader:item.loader});const p=await this.api('project/'+id(project));if(p.project_type!=='modpack'&&!Object.hasOwn(folders,p.project_type))throw Error('此内容类型暂不支持直接安装。');const query=new URLSearchParams({game_versions:JSON.stringify([item.game]),include_changelog:'false',...(p.project_type==='mod'?{loaders:JSON.stringify(instanceLoaders(item))}:{})});return (await this.api(`project/${id(project)}/version?${query}`)).filter(v=>this.compatible(v,item,p.project_type)).sort((a,b)=>compareContentVersions(a,b,item.loader));}
+ async versions(instanceId,project,provider){const {item}=await this.core.metadata(instanceId);if(provider===mcimProvider180&&!cfProject(project))throw Error('Invalid CurseForge project');if(cfProject(project))return (provider===mcimProvider180?this.mcim:this.curseforge).versions(project,{game:item.game,loader:item.loader});const p=await this.api('project/'+id(project));if(p.project_type!=='modpack'&&!Object.hasOwn(folders,p.project_type))throw Error('此内容类型暂不支持直接安装。');const query=new URLSearchParams({game_versions:JSON.stringify([item.game]),include_changelog:'false',...(p.project_type==='mod'?{loaders:JSON.stringify(instanceLoaders(item))}:{})});return (await this.api(`project/${id(project)}/version?${query}`)).filter(v=>this.compatible(v,item,p.project_type)).sort((a,b)=>compareContentVersions(a,b,item.loader));}
  async manifest(dir){try{return JSON.parse(await readFile(join(dir,'content.json'),'utf8'));}catch(e){if(e.code==='ENOENT')return {schema:1,files:[]};throw e;}}
  async preview(instanceId,versionId,selectedOptional=[],excludedRequired=[],interactive=false){
   if(!Array.isArray(selectedOptional)||selectedOptional.length>100||selectedOptional.some(k=>typeof k!=='string'||k.length>220))throw Error('可选依赖选择无效');if(!Array.isArray(excludedRequired)||excludedRequired.length>100||excludedRequired.some(k=>typeof k!=='string'||k.length>220))throw Error('必需依赖选择无效');const selected=new Set(selectedOptional),excluded=new Set(excludedRequired),optional=[],required=[],blockers=[];

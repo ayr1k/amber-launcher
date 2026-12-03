@@ -66,6 +66,7 @@ import { LanguagePacks } from './language-packs.mjs';
 import { LibraryState } from './library-state.mjs';
 import { InstanceHealth } from './instance-health.mjs';
 import { ModImport } from './mod-import.mjs';
+import {curseForgeOfficialPage180} from './curseforge-mcim180.mjs';
 import { BulkContent } from './bulk-content.mjs';
 import { LaunchPreferences } from './launch-preferences.mjs';
 // SPDX-License-Identifier: MPL-2.0
@@ -516,7 +517,8 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
   handle('amber:pack-install', (id, p) => {const plan = packs.plans.get(p);if (!plan || plan.instanceId !== id || plan.expiresAt < Date.now()) throw Error('预览已过期，请重新检查');return workflows.startContent(id, plan, 'pack');});
   handle('amber:content-categories', provider => content.categories(provider));
   handle('amber:content-search', (id, options) => content.search(id, options));
-  handle('amber:content-versions', (id, p) => content.versions(id, p));
+  handle('amber:content-versions', (id, p, provider) => content.versions(id, p, provider));
+  handle('amber:curseforge-web-open', (target) => shell.openExternal(curseForgeOfficialPage180(target)));
   handle('amber:content-preview', (id, v, optional, excluded) => content.preview(id, v, optional, excluded, true));
   handle('amber:content-dismiss', (id) => workflows.dismissContent(id));
   handle('amber:content-install', (id, p) => {const plan = content.plans.get(p);if (!plan || plan.instanceId !== id || plan.expiresAt < Date.now()) throw Error('预览已过期，请重新检查');return workflows.startContent(id, plan);});
