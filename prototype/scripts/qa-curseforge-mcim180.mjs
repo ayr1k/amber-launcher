@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {createHash, randomUUID} from 'node:crypto';
 import {lookup} from 'node:dns/promises';
-import {access, copyFile, lstat, mkdir, mkdtemp, readFile, realpath, writeFile} from 'node:fs/promises';
+import {access, lstat, mkdir, mkdtemp, readFile, realpath, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 import {promisify} from 'node:util';
@@ -23,9 +23,39 @@ let phase = 'hosted runner guard';
 
 async function assertFile(path) {
   const bytes = await readFile(path);
+  verifyBytes(bytes);
+}
+
+function verifyBytes(bytes) {
   assert.equal(bytes.length, 75804);
   assert.equal(digest('sha1', bytes), sha1);
   assert.equal(digest('sha256', bytes), sha256);
+}
+
+// Use the author's public release solely to exercise the independent local picker.
+async function authorImportSeed(destination) {
+  const release = 'https://github.com/squeek502/AppleSkin/releases/download/v3.0.9/' + filename;
+  const options = {redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(12000)};
+  let response = await fetch(release,options);
+  if (response.status===302) {
+    const url = new URL(response.headers.get('location'));
+    assert.equal(url.origin,'https://release-assets.githubusercontent.com');
+    assert.equal(url.username + url.password + url.hash,'');
+    await response.body?.cancel();
+    response = await fetch(url,options);
+  }
+  assert.equal(response.status,200);
+  const chunks = [];
+  let length = 0;
+  for await (const bytes of response.body) {
+    length += bytes.byteLength;
+    assert.ok(length<=75804);
+    chunks.push(bytes);
+  }
+  const bytes = Buffer.concat(chunks);
+  verifyBytes(bytes);
+  await writeFile(destination,bytes);
+  console.log('AUTHOR_IMPORT_SEED_VERIFIED ' + sha256);
 }
 
 async function install(temp, product) {
@@ -120,19 +150,33 @@ async function waitForCommit(page, id, directory, kind, matcher) {
 }
 
 async function online({page,id,directory}, product) {
-  phase = product + ' live catalogue';
+  phase = product + ' enter AppleSkin query';
   await page.locator('.store-search input').fill('AppleSkin');
-  await page.locator('.provider141 [role=combobox]').click();
-  await page.getByRole('option',{name:'CurseForge (MCIM)',exact:true}).click();
+  phase = product + ' MCIM provider selection';
+  const provider = page.getByRole('combobox',{name:/^Content platform/});
+  await provider.press('ArrowDown');
+  await provider.press('End');
+  await provider.press('Enter');
+  assert.equal((await provider.innerText()).trim(),'CurseForge (MCIM)');
+  console.log(product + '/1.8.0 MCIM_SELECTED');
+  phase = product + ' live catalogue';
   const hit = page.locator('.store-results article').filter({has:page.getByRole('heading',{name:'AppleSkin',exact:true})});
-  const failure = page.locator('.content-store').getByText(/MCIM catalogue (?:HTTP \d{3}|is unavailable|freshness could not be verified)/).first();
-  const outcome = await Promise.race([
-    hit.waitFor().then(() => 'hit'),
-    failure.waitFor().then(async () => {
-      const visible = await failure.textContent();
-      return /HTTP (\d{3})/.exec(visible)?.[0] ?? (visible.includes('freshness') ? 'freshness unverified' : 'unavailable');
-    })
-  ]);
+  const status = await page.waitForFunction(() => {
+    const detail = document.querySelector('.content-store > .problem-notice pre')?.textContent ?? '';
+    if (detail) {
+      const http = /MCIM catalogue HTTP ([0-9]{3})/.exec(detail)?.[1];
+      if (http) return 'HTTP ' + http;
+      if (detail.includes('freshness')) return 'freshness unverified';
+      if (detail.includes('is unavailable')) return 'unavailable';
+      return 'request failed';
+    }
+    const source = [...document.querySelectorAll('.content-store .browse-list .muted')]
+      .some(element => element.textContent.includes('Metadata source') && element.textContent.includes('mod.mcimirror.top'));
+    const rows = [...document.querySelectorAll('.content-store .store-results article h3')];
+    if (source) return rows.some(row => row.textContent.trim()==='AppleSkin') ? 'hit' : 'AppleSkin missing';
+    return null;
+  });
+  const outcome = await status.jsonValue();
   if (outcome!=='hit') throw Error('Live catalogue ' + outcome);
   await page.getByText(/Metadata source.*mod\.mcimirror\.top/).waitFor();
   await page.getByRole('button',{name:'Search on CurseForge ↗',exact:true}).waitFor();
@@ -217,14 +261,28 @@ async function main() {
       console.log(product + ' CLEAN_NSIS_INSTALL_OK ' + process.env.AMBER_TASK_HEAD);
     }
     const source = join(temp,filename);
-    for (const product of products) {
-      phase = product + ' live profile startup';
-      const file = await useProfile(temp,product,installed.get(product),'download',context => online(context,product));
-      await copyFile(file,source);
+    let nativeImportFailed = false;
+    phase = 'public author release for native import only';
+    try {
+      await authorImportSeed(source);
+      for (const product of products) {
+        try {
+          await useProfile(temp,product,installed.get(product),'import',context => localImport(context,source,product));
+        } catch (error) {
+          reportFailure(error);
+          nativeImportFailed = true;
+        }
+      }
+    } catch (error) {
+      reportFailure(error);
+      nativeImportFailed = true;
     }
     for (const product of products) {
-      phase = product + ' import profile startup';
-      await useProfile(temp,product,installed.get(product),'import',context => localImport(context,source,product));
+      await useProfile(temp,product,installed.get(product),'download',context => online(context,product));
+    }
+    if (nativeImportFailed) {
+      phase = 'native import incomplete';
+      throw Error('Native import was incomplete');
     }
   } finally {
     await writeFile(hosts,originalHosts);
@@ -233,11 +291,16 @@ async function main() {
   }
 }
 
+function reportFailure(error) {
+  const notice = /^Live catalogue (?:HTTP \d{3}|freshness unverified|unavailable|request failed|AppleSkin missing)$/
+    .test(error.message) ? ' (' + error.message + ')' : '';
+  const kind = error?.name === 'TimeoutError' ? 'timeout' : error?.name === 'AssertionError' ? 'assertion' : 'execution';
+  console.error('MCIM Windows acceptance stopped at ' + phase + notice + ' [' + kind + '].');
+}
+
 try {
   await main();
 } catch (error) {
-  const notice = /^Live catalogue (?:HTTP \d{3}|freshness unverified|unavailable)$/.test(error.message) ? ' (' + error.message + ')' : '';
-  const kind = error?.name === 'TimeoutError' ? 'timeout' : error?.name === 'AssertionError' ? 'assertion' : 'execution';
-  console.error('MCIM Windows acceptance stopped at ' + phase + notice + ' [' + kind + '].');
+  reportFailure(error);
   process.exitCode = 1;
 }
