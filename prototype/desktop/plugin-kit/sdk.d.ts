@@ -36,10 +36,27 @@ interface AmberBase {
 
 interface AmberV2 {
  assets:{read(offset:number,length:number):Promise<string>};
- background:{start(title:string):Promise<string>;update(id:string,percent:number):Promise<null>;finish(id:string):Promise<null>};
+ background:{start(title:string):Promise<string>;update(id:string,percent:number):Promise<null>;finish(id:string):Promise<null>;wait(id:string,ms:number):Promise<null>};
  plugins:{send(target:string,body:Json):Promise<null>};
- content:{publish(extension:string,entries:{projectId:string;title:string}[]):Promise<null>};
+ content:{
+  publish(extension:string,entries:{projectId:string;title:string}[]):Promise<null>;
+  publishCatalogue(extension:string,projects:BundledCatalogueProject[]):Promise<null>;
+ };
  on(event:'tasks.cancelled',fn:(value:{id:string})=>void|Promise<void>):()=>void;
  on(event:'plugins.message',fn:(value:{from:string;body:Json})=>void|Promise<void>):()=>void;
 }
 declare const amber:AmberBase & ({readonly version:1;readonly minorVersion:1}|({readonly version:2;readonly minorVersion:0}&AmberV2));
+
+interface BundledCatalogueProject {
+ id:string;
+ title:string;
+ description:string;
+ type:'mod'|'resourcepack'|'shader';
+ versions:{
+  id:string;
+  label:string;
+  gameVersions:string[];
+  loaders:('fabric'|'quilt'|'forge'|'neoforge'|'liteloader')[];
+  file:{name:string;asset:string;size:number;sha256:string};
+ }[];
+}

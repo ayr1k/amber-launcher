@@ -161,3 +161,9 @@ jobs:
         env:
           AMBER_TEST_RUNNER: ${{ runner.environment }}
         run: ./scripts/qa-nsis178.ps1
+      - name: Exercise registered MCIM and native import from both installed editions
+        if: github.event_name == 'pull_request' && github.repository == 'ayr1k/amber-launcher' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/curseforge-mcim180'
+        env:
+          AMBER_TEST_RUNNER: ${{ runner.environment }}
+          AMBER_TASK_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/qa-curseforge-mcim180.mjs

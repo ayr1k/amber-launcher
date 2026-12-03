@@ -59,8 +59,17 @@ test(PRODUCT_NAME+' fixture: explicit MCIM search, compatibility, dependency met
   assert.equal(requests.length,3);
 });
 
+test(PRODUCT_NAME+' registered catalogue sends the edition identity',async()=>{
+  const engine=new CurseForgeMcim180({fetcher:async(input,{headers})=>{
+    assert.equal(new URL(input).origin,namespace);
+    assert.equal(new Headers(headers).get('user-agent'),PRODUCT_NAME+'/1.8.0');
+    return Response.json({data:project},{headers:{checked_at:'2026-12-03T00:00:00Z'}});
+  }},{now:()=>now});
+  assert.deepEqual(await engine.json('curseforge','mods/456789'),{data:project});
+});
+
 test('unregistered, stale, redirected and disconnected catalogue fail closed with official search handoff',async()=>{
-  let engine=new CurseForgeMcim180({fetcher:()=>assert.fail('unregistered source made a request')});
+  let engine=new CurseForgeMcim180({fetcher:()=>assert.fail('unregistered source made a request')},{registered:[]});
   await assert.rejects(engine.json('curseforge','mods/456789'),{code:'CURSEFORGE_MCIM_NOT_REGISTERED'});
   const opts={registered:[PRODUCT_NAME],now:()=>now};
   let count=0;

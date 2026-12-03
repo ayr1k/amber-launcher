@@ -63,6 +63,18 @@ export class PluginStore{
   check(createHash('sha256').update(JSON.stringify(pkg)).digest('hex')===item.digest,'Changed package');
   return pkg;
  }
+ async rollback(id){
+  return this.update(async rows=>{
+   const row=rows[id];check(row?.previous,'No previous revision');
+   const previous=row.previous;
+   if(previous.header){
+    check(/^[a-f0-9]{64}$/.test(previous.digest),'Invalid revision');
+    const verified=await verifyBulk(join(this.root,previous.digest+'.amberplugin'));
+    check(verified.digest===previous.digest&&verified.signature===previous.header,'Changed previous revision');
+   }else await this.load(previous);
+   rows[id]={...row,current:previous,previous:row.current,grants:[],enabled:false};
+  });
+ }
  async collect(){
   // Called only by serialized manager operations, never during installation.
   const keep=new Set(Object.values(this.registry).flatMap(r=>[r.current.digest,r.previous?.digest]));

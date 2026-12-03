@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 
 import {validateFields} from './settings.mjs';
 export const sdk = 2;
-export const permissions = ['libraries.read','instances.read','tasks.read','game.events','instances.launch','storage','notify','files.read','files.write','playtime.read','mods.events','assets.read','tasks.create','plugins.message','content.provide'];
+export const permissions = ['libraries.read','instances.read','tasks.read','game.events','instances.launch','storage','notify','files.read','files.write','playtime.read','mods.events','assets.read','tasks.create','plugins.message','content.provide','content.catalogue'];
 export const points = ['tool','instance','settings','command','navigation','home','content'];
 export const packageLimit = 4 * 1024 * 1024;
 const id = /^[a-z][a-z0-9-]{0,47}$/;
@@ -24,10 +24,10 @@ export function validate(pkg){
  const m=pkg.manifest;
  check(id.test(m.id)&&typeof m.id==='string'&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(m.id)&&label(m.name)&&translations(m.nameI18n)&&/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(m.version),'Invalid identity or version');
  check(Number.isInteger(m.sdk?.min)&&Number.isInteger(m.sdk.max)&&(m.sdk.minor===undefined||Number.isInteger(m.sdk.minor)&&m.sdk.minor>=0&&m.sdk.minor<=1)&&m.sdk.min>=1&&m.sdk.min<=sdk&&m.sdk.max>=m.sdk.min,'Incompatible SDK range');
- check(list(m.permissions,16)&&m.permissions.every(x=>permissions.includes(x)),'Unknown permission');
+ check(list(m.permissions,permissions.length)&&m.permissions.every(x=>permissions.includes(x)),'Unknown permission');
  check(list(m.domains,8)&&m.domains.every(x=>typeof x==='string'&&domain.test(x)&&!x.endsWith('.local')&&!x.endsWith('.localhost')),'Invalid HTTPS domain');
  check(list(m.extensions,32)&&m.extensions.every(x=>plain(x)&&points.includes(x.point)&&typeof x.id==='string'&&id.test(x.id)&&label(x.title)&&translations(x.titleI18n))&&new Set(m.extensions.map(x=>x.id)).size===m.extensions.length,'Invalid extension declaration');
- if(m.sdk.min===1)check(!m.permissions.some(p=>['assets.read','tasks.create','plugins.message','content.provide'].includes(p))&&!m.extensions.some(e=>['navigation','content','home'].includes(e.point)),'SDK 2 required');
+ if(m.sdk.min===1)check(!m.permissions.some(p=>['assets.read','tasks.create','plugins.message','content.provide','content.catalogue'].includes(p))&&!m.extensions.some(e=>['navigation','content','home'].includes(e.point)),'SDK 2 required');
  if(m.sdk.min===2)check(!m.sdk.minor,'Incompatible SDK minor');
  validateFields(m);
  const files=Object.entries(pkg.files);

@@ -1,0 +1,21 @@
+{
+  "id": "independent-library",
+  "name": "Independent resource library",
+  "version": "1.0.0",
+  "sdk": {
+    "min": 2,
+    "max": 2
+  },
+  "entry": "main.js",
+  "permissions": [
+    "content.catalogue"
+  ],
+  "domains": [],
+  "extensions": [
+    {
+      "id": "resources",
+      "point": "content",
+      "title": "Independent resource library"
+    }
+  ]
+}

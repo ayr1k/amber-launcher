@@ -11,7 +11,8 @@
   },
   "entry": "main.js",
   "permissions": [
-    "assets.read"
+    "assets.read",
+    "tasks.create"
   ],
   "domains": [],
   "extensions": [

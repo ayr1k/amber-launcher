@@ -35,9 +35,10 @@
  if(api.version===2){
   api.minorVersion=0;
   api.assets={read:(offset,length)=>request('assets.read',{offset,length})};
-  api.background={start:title=>request('tasks.start',title),update:(id,percent)=>request('tasks.update',{id,percent}),finish:id=>request('tasks.finish',id)};
+  api.background={start:title=>request('tasks.start',title),update:(id,percent)=>request('tasks.update',{id,percent}),finish:id=>request('tasks.finish',id),wait:(id,ms)=>request('tasks.wait',{id,ms})};
   api.plugins={send:(target,body)=>request('plugins.message',{target,body})};
-  api.content={publish:(extension,entries)=>request('content.provide',{extension,entries})};
+  api.content={publish:(extension,entries)=>request('content.provide',{extension,entries}),
+    publishCatalogue:(extension,projects)=>request('content.catalogue',{extension,projects})};
  }
  Object.defineProperty(globalThis,'amber',{value:Object.freeze(api)});
  return async function dispatch(message){

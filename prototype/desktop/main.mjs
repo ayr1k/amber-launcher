@@ -634,6 +634,7 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
    })();
    return pluginInit;
   }
+  baseContent174.pluginCatalogue=(operation,id)=>pluginHost?.catalogue(operation,id);
   baseContent174.onInstalled=(instanceId,files)=>{for(const file of files)if(file.type==='mod')pluginHost?.event('mod.installed',{instanceId,title:file.title,version:file.version,at:new Date().toISOString()});};
   baseCore174.onPluginSession=(type,record)=>pluginHost?.event(type,{instanceId:record.instanceId,
    sessionId:record.id,at:type==='game.start'?record.startedAt:record.finishedAt});

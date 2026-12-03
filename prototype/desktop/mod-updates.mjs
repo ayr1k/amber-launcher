@@ -8,6 +8,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {atomicJson} from './core.mjs';
 import {safePath,ensureParents,verified,downloadPool} from './download.mjs';
 import {mcimProvider180} from './curseforge-mcim180.mjs';
+import {bundledContent} from './plugin-catalogue180.mjs';
 import {requireSpace} from './safe-copy.mjs';
 export const contentStamp=m=>createHash('sha256').update(JSON.stringify(m.files)).digest('hex');
 const actual=f=>f.relative+(f.enabled===false?'.disabled':'');
@@ -20,7 +21,10 @@ export function validateUpdateGraph(files){
   }
   const paths=new Set();for(const f of files){const key=actual(f).toLowerCase();if(paths.has(key))throw Error('更新后的内容文件名冲突。');paths.add(key);}
 }
-function validFile(f){if(!f||!/^sha1$/.test(f.algorithm||'sha1')||!/^([a-f0-9]{40})$/.test(f.hash)||!Number.isSafeInteger(f.size)||f.size<1||! /^(mods|resourcepacks|shaderpacks)\/[^/\\]+\.(jar|litemod|zip)$/i.test(f.relative))throw Error('模组恢复记录格式无效。');}
+function validFile(f){
+  const algorithm=f?.algorithm||'sha1';
+  const hashPattern=algorithm==='sha1'?/^[a-f0-9]{40}$/:algorithm==='sha256'?/^[a-f0-9]{64}$/:null;
+  if(!f||!hashPattern?.test(f.hash)||!Number.isSafeInteger(f.size)||f.size<1||! /^(mods|resourcepacks|shaderpacks)\/[^/\\]+\.(jar|litemod|zip)$/i.test(f.relative))throw Error('模组恢复记录格式无效。');}
 async function exists(path){try{await lstat(path);return true;}catch(e){if(e.code==='ENOENT')return false;throw e;}}
 async function checked(dir,f){const path=safePath(dir,actual(f));await ensureParents(dir,path);if(!await verified({...f,path}))throw Error(`「${f.title}」的文件已被修改或缺失，请先修复内容，未覆盖现有文件。`);return path;}
 // Journal precedes replacement. Backups survive successful updates and process crashes.
@@ -100,7 +104,12 @@ export class ModUpdates{
       this.plans.delete(planId);
     },p.target170);
   }
-  async replace(dir,before,after,old,next,source,signal,job){
+  async replace(dir,before,after,old,next,source,signal,job,beforeCommit){
+    const authorize=()=>{
+      signal?.throwIfAborted();beforeCommit?.();
+      for(const file of next)file[bundledContent]?.authorize();
+    };
+    authorize();
     if(!await exists(join(await contentState170(this.core,dir),'content.json')))await atomicJson(join(await contentState170(this.core,dir),'content.json'),before);
     for(const f of [...old,...next])validFile(f);
     for(const f of old)await checked(dir,f);
@@ -110,7 +119,7 @@ export class ModUpdates{
     for(const f of old){const from=await checked(dir,f),to=safePath(backup,actual(f));await ensureParents(backup,to);await copyFile(from,to,constants.COPYFILE_EXCL);await checked(backup,f);}
     signal?.throwIfAborted();await writeFile(join(await contentState170(this.core,dir),'content-update.json'),JSON.stringify(tx),{flag:'wx'});
     try{job.phase='替换文件并保留可恢复副本';for(const f of old){signal?.throwIfAborted();await unlink(await checked(dir,f));}for(const f of next){signal?.throwIfAborted();const to=safePath(dir,actual(f));await ensureParents(dir,to);await copyFile(source(f),to,constants.COPYFILE_EXCL);await checked(dir,f);}
-      signal?.throwIfAborted();await atomicJson(join(await contentState170(this.core,dir),'content.json'),{...after,updateId:tx.id});
+      await atomicJson(join(await contentState170(this.core,dir),'content.json'),{...after,updateId:tx.id},authorize);
     }catch(e){await recoverModUpdate(dir,await contentState170(this.core,dir));throw e;}
     await recoverModUpdate(dir,await contentState170(this.core,dir));
   }

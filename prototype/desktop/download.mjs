@@ -7,7 +7,7 @@ import {VERSION} from './product.mjs';
 import {REPOSITORY_NAME,REPOSITORY_URL} from './edition.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm, stat, statfs, lstat, copyFile } from 'node:fs/promises';
+import { mkdir, rename, rm, stat, statfs, lstat, copyFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep, relative } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable, Transform } from 'node:stream';
@@ -16,6 +16,7 @@ import {retryAfter,networkReason} from './network.mjs';
 import {SourceHealth,contentFailure,filePlatform,fileSource,readContentJson} from './content-sources176.mjs';
 import {authorizedCurseForgeURL,curseForgeFileURL} from './curseforge-delivery176.mjs';
 import {fetchMcimCdn180,mcimCdnApproval180,mcimProvider180} from './curseforge-mcim180.mjs';
+import {bundledContent} from './plugin-catalogue180.mjs';
 
 const hosts=new Set(['cdn.mysql.com','nya.globalslb.net','meta.quiltmc.org','maven.quiltmc.org','api.curseforge.com','edge.forgecdn.net','mediafilez.forgecdn.net','fill.papermc.io','fill-data.papermc.io','api.github.com','repo.maven.apache.org','repo.mumfrey.com','api.modrinth.com','cdn.modrinth.com','maven.minecraftforge.net','maven.neoforged.net','files.minecraftforge.net','dl.liteloader.com','repo.spongepowered.org','meta.fabricmc.net','maven.fabricmc.net','authlib-injector.yushi.moe','piston-meta.mojang.com','piston-data.mojang.com','launcher.mojang.com','launchermeta.mojang.com','libraries.minecraft.net','resources.download.minecraft.net','api.adoptium.net','github.com','release-assets.githubusercontent.com','objects.githubusercontent.com']);
 export function safeURL(value){const u=new URL(value);if(u.protocol!=='https:'||!(hosts.has(u.hostname)||u.hostname==='amber.ayuki-ayr1k.com'&&!u.search&&!u.hash&&/^\/mirror\/v1\/(?:amber|ambere)\/\d+\.\d+\.\d+\/[A-Za-z0-9.-]+$/.test(u.pathname))||u.port||u.username||u.password)throw new Error('下载地址不在官方来源列表中。');return u.href;}
@@ -130,6 +131,21 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
       for(const path of paths)await rm(path,{force:true});
     }catch(cause){throw Object.assign(Error('Download verified; temporary-file cleanup failed / 下载已校验，临时文件清理失败',{cause}),{code:'SIDECAR_CLEANUP'});}
     network?.event(file,event);return result;
+  }
+  if(file.url==='amber-plugin:'+file.hash){
+   if(file.algorithm!=='sha256'||typeof file[bundledContent]?.authorize!=='function')throw Error('A current plugin catalogue preview is required.');
+   const bytes=file[bundledContent](),checksum=fileChecksum(file);
+   checksum.update(bytes);
+   if(bytes.length!==file.size||!checksum.matches())throw Error('Bundled content verification failed.');
+   if(await verified(file))return complete({cached:true},{bytes:file.size,phase:'cached'});
+   const staging=file.path+'.plugin-'+randomUUID();
+   await ensureParents(root,staging);signal?.throwIfAborted();
+   try{
+    await writeFile(staging,bytes,{flag:'wx'});
+    signal?.throwIfAborted();file[bundledContent].authorize();await rename(staging,file.path);
+    onBytes(bytes.length);
+   }finally{await rm(staging,{force:true});}
+   return complete({cached:false},{bytes:file.size,phase:'complete'});
   }
   const auto=isContent&&(network?.settings.contentMode||'auto')==='auto';
   const mcim=file.contentProvider===mcimProvider180;

@@ -11,8 +11,8 @@ const cdnMedia = 'https://mediafilez.forgecdn.net';
 const userAgent = PRODUCT_NAME+'/'+VERSION;
 const base = 'https://mod.mcimirror.top/curseforge/v1/';
 // The operator asks launchers to register their name and UA before integration.
-// Populate this in reviewed source only after the public registration is verified.
-const registeredProducts = Object.freeze([]);
+// Registration: mcmod-info-mirror/mcim-rust-api#12, comment 7390864452.
+const registeredProducts = Object.freeze(['AMBER', 'AmberE']);
 
 function unavailable(text, code = 'CURSEFORGE_MCIM_UNAVAILABLE') {
   return Object.assign(Error(text), {code});

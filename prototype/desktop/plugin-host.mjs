@@ -16,7 +16,8 @@ const text=(v,max)=>{check(typeof v==='string'&&Buffer.byteLength(v)<=max,'MESSA
 const grantsOf=m=>[...m.permissions,...m.domains.map(d=>'https:'+d)];
 const html='<!doctype html><html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{font:15px system-ui,sans-serif;color:#182b23;background:#fafbf8;margin:24px}table{border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #ccd6cf}button,input{font:inherit;padding:6px;margin:4px}button{cursor:pointer}pre{white-space:pre-wrap}</style><body><script type=module src="/plugin.js"></script></body></html>';
 const csp="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-import {capability,extensionsCall,extensionState} from './plugin-extensions180.mjs';
+import {capability,extensionsCall,extensionState,cancelExtensionTask} from './plugin-extensions180.mjs';
+import {lookupBundledCatalogue} from './plugin-catalogue180.mjs';
 export class PluginHost{
  constructor({base,assets,owner,services}){
   Object.assign(this,{base,assets,owner,services});
@@ -109,8 +110,7 @@ export class PluginHost{
   if(action==='state')return this.state();
   if(action==='extensions')return extensionState(this.runs);
   if(action==='task-cancel'){
-   const r=this.runs.get(id);check(r?.jobs.delete(value),'Task ended');
-   r.win.webContents.send('plugin:event',{type:'tasks.cancelled',value:{id:value}});return extensionState(this.runs);
+   cancelExtensionTask(this.runs.get(id),value);return extensionState(this.runs);
   }
   if(action==='docs')return readFile(join(this.kit,'AUTHOR.md'),'utf8');
   if(action==='kit'){const error=await shell.openPath(this.kit);check(!error,error);return this.state();}
@@ -163,14 +163,13 @@ export class PluginHost{
      }else if(action==='restrict'){
      check(Array.isArray(value)&&value.every(p=>row.grants.includes(p)),'Disable before adding permissions');
      const r=this.runs.get(id);
-     if(r){if(!value.includes('tasks.create')){for(const job of r.jobs.keys())r.win.webContents.send('plugin:event',{type:'tasks.cancelled',value:{id:job}});r.jobs.clear();}if(!value.includes('content.provide'))r.sources.clear();r.grants=[...value];const old=r.abort;r.abort=new AbortController();old.abort(Error('REVOKED'));
+     if(r){if(!value.includes('tasks.create')){for(const job of r.jobs.keys())r.win.webContents.send('plugin:event',{type:'tasks.cancelled',value:{id:job}});r.jobs.clear();}for(const [key,source] of r.sources)if(!value.includes(source.projects?'content.catalogue':'content.provide'))r.sources.delete(key);r.grants=[...value];const old=r.abort;r.abort=new AbortController();old.abort(Error('REVOKED'));
       r.win.webContents.send('plugin:event',{type:'permissions',value:r.grants});}
      await this.store.update(rows=>{rows[id].grants=[...value];});
     }else if(action==='disable'||action==='revoke'){
      this.stop(id);await this.store.update(rows=>{rows[id].enabled=false;if(action==='revoke')rows[id].grants=[];});
     }else if(action==='rollback'){
-     check(row.previous,'No previous revision');await this.store.load(row.previous);
-     await this.store.update(rows=>{rows[id]={...row,current:row.previous,previous:row.current,grants:[],enabled:false};});this.stop(id);
+     await this.store.rollback(id);this.stop(id);
     }else if(action==='uninstall'){
      await this.confirm(t('卸载插件「{0}」',{0:pluginLabel(row.current.manifest,'name')}),t('删除此插件的安装包、历史版本和私有数据。'));
      this.stop(id);await this.store.update(rows=>{delete rows[id];});await this.store.collect();
@@ -194,6 +193,7 @@ export class PluginHost{
   const parent=key(canonical);
   check(!paths.some(dir=>parent===key(dir)||parent.startsWith(key(dir)+sep)),'Protected directory');
  }
+ catalogue(operation,id){check(this.active,'Plugin catalogues unavailable');return lookupBundledCatalogue(this.runs,operation,id);}
  async call(r,method,value){
   const guard=()=>{r.abort.signal.throwIfAborted();check(this.active&&this.runs.get(r.id)===r,'REVOKED');};
   guard();const now=Date.now();
@@ -206,8 +206,8 @@ export class PluginHost{
    if(!['https','log','settings.get'].includes(method))check(r.grants.includes(permission),'PERMISSION_DENIED');
    let result=null;const file=join(this.root,r.id+'.data.json');
    switch(method){
-    case 'tasks.start':case 'tasks.update':case 'tasks.finish':case 'content.provide':case 'plugins.message':
-     check(r.pkg.manifest.sdk.min===2,'Incompatible SDK');result=extensionsCall(r,method,value,this.runs);break;
+    case 'tasks.start':case 'tasks.update':case 'tasks.finish':case 'tasks.wait':case 'content.provide':case 'content.catalogue':case 'plugins.message':
+     check(r.pkg.manifest.sdk.min===2,'Incompatible SDK');result=await extensionsCall(r,method,value,this.runs,signal);break;
     case 'assets.read':{
      const item=this.store.registry[r.id]?.current;check(item?.header,'Missing bulk asset');
      result=await readAsset(join(this.root,item.digest+'.amberplugin'),item.header,value.offset,value.length);break;
