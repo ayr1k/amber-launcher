@@ -24,6 +24,8 @@ public static class AmberFilePicker {
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder value, int capacity);
 
     public static uint ProcessId(IntPtr window) {
@@ -63,6 +65,7 @@ public static class AmberFilePicker {
     Start-Sleep -Milliseconds 200
   }
   if (!$dialog) { throw 'An owned file dialog was not accessible' }
+  $dialogHandle = $dialogs[0]
   Write-Output 'NATIVE_PICKER_OWNED_DIALOG_OK'
   $stage = 'locate file name edit'
   $uia = [Windows.Automation.AutomationElement]
@@ -76,6 +79,29 @@ public static class AmberFilePicker {
     $edit = if ($element.Current.ControlType -eq [Windows.Automation.ControlType]::Edit) { $element } else { $element.FindFirst($scope,$editType) }
     if ($edit) { break }
   }
+  if (!$edit) {
+    $stage = 'focus file name on owned dialog'
+    if ([AmberFilePicker]::GetForegroundWindow() -ne $dialogHandle) {
+      [void][AmberFilePicker]::SetForegroundWindow($dialogHandle)
+    }
+    if ([AmberFilePicker]::GetForegroundWindow() -ne $dialogHandle) { throw 'The owned dialog was not in the foreground' }
+    Add-Type -AssemblyName System.Windows.Forms
+    [Windows.Forms.SendKeys]::SendWait('%n')
+    $walker = [Windows.Automation.TreeWalker]::RawViewWalker
+    if ([AmberFilePicker]::GetForegroundWindow() -ne $dialogHandle) { throw 'The dialog lost focus' }
+    $field = $uia::FocusedElement
+    $candidate = $field
+    for ($depth=0; $candidate -and $depth -lt 8; $depth++) {
+      if ($candidate.Equals($dialog)) {
+        if ($field.Current.ProcessId -eq $OwnerProcessId -and
+            $field.Current.ControlType -in @([Windows.Automation.ControlType]::Edit,[Windows.Automation.ControlType]::ComboBox)) {
+          $edit = $field
+        }
+        break
+      }
+      $candidate = $walker.GetParent($candidate)
+    }
+  }
   if (!$edit) { throw 'File name edit missing' }
   $stage = 'set file name'
   $value = [Windows.Automation.ValuePattern]$edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
@@ -83,6 +109,11 @@ public static class AmberFilePicker {
   $stage = 'invoke Open'
   $condition = [Windows.Automation.PropertyCondition]::new($uia::AutomationIdProperty,'1')
   $open = $dialog.FindFirst($scope,$condition)
+  if (!$open) {
+    $byName = [Windows.Automation.PropertyCondition]::new($uia::NameProperty,'Open')
+    $isButton = [Windows.Automation.PropertyCondition]::new($uia::ControlTypeProperty,[Windows.Automation.ControlType]::Button)
+    $open = $dialog.FindFirst($scope,[Windows.Automation.AndCondition]::new($byName,$isButton))
+  }
   if (!$open -or !$open.Current.IsEnabled) { throw 'Open action not ready' }
   $invoke = [Windows.Automation.InvokePattern]$open.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
   $invoke.Invoke()
