@@ -68,6 +68,21 @@ test(PRODUCT_NAME+' registered catalogue sends the edition identity',async()=>{
   assert.deepEqual(await engine.json('curseforge','mods/456789'),{data:project});
 });
 
+test('untimestamped search can be browsed, but HTTP Date cannot authorize a mod or file',async()=>{
+  let source;
+  const engine=new CurseForgeMcim180({fetcher:async input=>{
+    const path=new URL(input).pathname;
+    const data=path.endsWith('/search')?[{...project,downloadUrl:file.downloadUrl}]:path.endsWith('/987654')?file:project;
+    return Response.json({data},{headers:{date:new Date(now).toUTCString()}});
+  }},{now:()=>now});
+  const hits=await engine.json('curseforge','mods/search?gameId=432',{status:value=>{source=value;}});
+  assert.equal(hits.data[0].id,project.id);
+  assert.equal(hits.data[0].downloadUrl,undefined);
+  assert.equal(source.browseOnly,true);
+  await assert.rejects(engine.json('curseforge','mods/456789'),/freshness/);
+  await assert.rejects(engine.json('curseforge','mods/456789/files/987654',{exactFile:true}),/freshness/);
+});
+
 test('unregistered, stale, redirected and disconnected catalogue fail closed with official search handoff',async()=>{
   let engine=new CurseForgeMcim180({fetcher:()=>assert.fail('unregistered source made a request')},{registered:[]});
   await assert.rejects(engine.json('curseforge','mods/456789'),{code:'CURSEFORGE_MCIM_NOT_REGISTERED'});

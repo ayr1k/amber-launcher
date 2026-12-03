@@ -115,7 +115,7 @@ async function useProfile(temp, product, executablePath, label, test) {
     assert.equal(await page.locator('.desktop-app').getAttribute('data-edition'),product.toLowerCase());
     phase = product + ' ' + label + ' content entry point';
     await page.locator('.primary-nav').getByRole('button',{name:/^(Downloads|Content download)$/}).click();
-    return await test({page,id,directory,pid:child.pid});
+    return await test({app,page,id,directory,pid:child.pid});
   } finally {
     await Promise.race([app.close().catch(() => {}),wait(5000)]);
     if (child.exitCode === null && child.signalCode === null) child.kill();
@@ -198,39 +198,33 @@ async function online({page,id,directory}, product) {
   return file;
 }
 
-async function localImport({page,id,directory,pid}, source, product) {
+async function localImport({app,page,id,directory,pid}, source, product) {
   phase = product + ' native local import';
   await page.getByRole('button',{name:/^Installed content/}).click();
   const panel = page.locator('.mod-import');
   await panel.locator('.mod-import-settings summary').click();
   await panel.locator('.import-source-option input').uncheck();
+  phase = product + ' native dialog owner';
+  const ownerHandle = await app.evaluate(({BrowserWindow}) => {
+    const win = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().startsWith('amber://app/'));
+    win.focus();
+    return win.getNativeWindowHandle().readBigUInt64LE().toString();
+  });
+  phase = product + ' native local file picker';
   await panel.locator('button.secondary').first().click();
-  const picker = [
-    '$ErrorActionPreference = "Stop"',
-    'Add-Type -AssemblyName UIAutomationClient',
-    'Add-Type -AssemblyName UIAutomationTypes',
-    '$automation = [Windows.Automation.AutomationElement]',
-    '$scope = [Windows.Automation.TreeScope]',
-    '$condition = New-Object Windows.Automation.PropertyCondition -ArgumentList $automation::ProcessIdProperty, ([int]$env:AMBER_QA_PICKER_PID)',
-    '$class = New-Object Windows.Automation.PropertyCondition -ArgumentList $automation::ClassNameProperty, "#32770"',
-    '$dialogCondition = New-Object Windows.Automation.AndCondition -ArgumentList $condition,$class',
-    'for($i=0; $i -lt 60 -and !$dialog; $i++) { $dialog = $automation::RootElement.FindFirst($scope::Children,$dialogCondition); if(!$dialog) { Start-Sleep -Milliseconds 150 } }',
-    'if(!$dialog) { throw "Native file dialog did not open" }',
-    '$id = New-Object Windows.Automation.PropertyCondition -ArgumentList $automation::AutomationIdProperty,"1148"',
-    '$filename = $dialog.FindFirst($scope::Descendants,$id)',
-    'if(!$filename) { throw "Native file name selector missing" }',
-    '$editCondition = New-Object Windows.Automation.PropertyCondition -ArgumentList $automation::ControlTypeProperty,([Windows.Automation.ControlType]::Edit)',
-    '$edit = if($filename.Current.ControlType -eq [Windows.Automation.ControlType]::Edit) { $filename } else { $filename.FindFirst($scope::Descendants,$editCondition) }',
-    'if(!$edit) { throw "Native file name editor missing" }',
-    '$edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($env:AMBER_QA_PICKER_FILE)',
-    '$ok = New-Object Windows.Automation.PropertyCondition -ArgumentList $automation::AutomationIdProperty,"1"',
-    '$confirm = $dialog.FindFirst($scope::Descendants,$ok)',
-    'if(!$confirm) { throw "Native Open button missing" }',
-    '$confirm.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()',
-  ].join('\n');
-  await run('powershell.exe',['-NoProfile','-EncodedCommand',Buffer.from(picker,'utf16le').toString('base64')],
-    {env:{...process.env,AMBER_QA_PICKER_PID:String(pid),AMBER_QA_PICKER_FILE:source},windowsHide:true,timeout:16000});
+  try {
+    const {stdout} = await run('powershell.exe',['-NoProfile','-STA','-File',join(process.cwd(),'scripts','qa-native-file-picker180.ps1'),
+      '-OwnerHandle',ownerHandle,'-OwnerProcessId',String(pid),'-Selection',source],
+      {windowsHide:true,timeout:23000});
+    console.log(product + ' ' + stdout.trim().split(/\r?\n/).filter(line=>line.startsWith('NATIVE_PICKER_')).join(' | '));
+  } catch (error) {
+    const markers = String(error.stdout ?? '').split(/\r?\n/).filter(line=>/^NATIVE_PICKER_[A-Z_]+(?: [a-zA-Z ]+)?$/.test(line));
+    console.log(product + ' ' + (markers.join(' | ') || 'NATIVE_PICKER_HELPER_NO_RESULT'));
+    throw error;
+  }
+  phase = product + ' native selection in import preview';
   await panel.getByText(filename,{exact:false}).first().waitFor();
+  phase = product + ' commit native import';
   await panel.getByRole('button',{name:'Confirm import',exact:true}).click();
   await waitForCommit(page,id,directory,'content-import',matched);
   await page.locator('.content-installed-row').filter({hasText:filename}).getByRole('switch',{checked:true}).waitFor();

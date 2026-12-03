@@ -5,6 +5,20 @@ on:
 permissions:
   contents: read
 jobs:
+  mcim-evidence:
+    if: github.event_name == 'pull_request' && github.repository == 'ayr1k/amber-launcher' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/curseforge-mcim180'
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node prototype/scripts/qa-mcim-freshness180.mjs
   linux-java:
     if: (github.head_ref || github.ref_name) == 'task/1.7.9-minecraft-import'
     runs-on: ubuntu-24.04

@@ -101,8 +101,11 @@ export class CurseForgeMcim180 {
         throw unavailable('MCIM catalogue HTTP ' + response.status + '. Open the official CurseForge website.');
       }
       const returned = await readContentJson(response);
+      const browseOnly = relative === '/mods/search';
       const freshness = response.headers.has('checked_at') ? 'checked_at' : 'sync_at';
-      if (cacheFreshnessProblem(returned,response.headers,this.now(),freshness)) {
+      // MCIM caches search responses without a source timestamp. Only project
+      // and file records with verified freshness can authorize installation.
+      if (!browseOnly && cacheFreshnessProblem(returned,response.headers,this.now(),freshness)) {
         throw unavailable('MCIM catalogue freshness could not be verified. Open the official CurseForge website.');
       }
       if (!validate(returned)) throw unavailable('Invalid MCIM catalogue response.');
@@ -110,7 +113,7 @@ export class CurseForgeMcim180 {
           (!Array.isArray(returned.data) || returned.data.some(file => String(file?.modId) !== route.projectId))) {
         throw unavailable('MCIM returned files for a different project.');
       }
-      status?.({host:url.hostname, failures:[]});
+      status?.({host:url.hostname, failures:[], ...(browseOnly?{browseOnly:true}:{})});
       if (exactFile && route.fileId) {
         const file = returned.data;
         if (String(file.modId) !== route.projectId || String(file.id) !== route.fileId || file.isAvailable !== true ||
