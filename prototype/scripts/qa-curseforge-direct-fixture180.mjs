@@ -53,18 +53,10 @@ let amberRequests = 0;
 let unapprovedRedirectRequests = 0;
 let unauthorizedCredentialRequests = 0;
 
-globalThis.amberDirectFixtureEvidence = (reset = false) => {
-  const evidence = {requests:[...requests], invalidRequests, amberRequests, verifiedReceiptReads, unapprovedRedirectRequests, unauthorizedCredentialRequests};
-  if (reset) {
-    requests.length = 0;
-    invalidRequests = 0;
-    amberRequests = 0;
-    verifiedReceiptReads = 0;
-    unapprovedRedirectRequests = 0;
-    unauthorizedCredentialRequests = 0;
-  }
-  return evidence;
-};
+globalThis.amberDirectFixtureEvidence = () => ({
+  requests:[...requests], invalidRequests, amberRequests, verifiedReceiptReads,
+  unapprovedRedirectRequests, unauthorizedCredentialRequests
+});
 globalThis.fetch = async (input, options) => {
   const url = new URL(String(input));
   const headers = new Headers(options?.headers);

@@ -111,6 +111,7 @@ async function useProfile(temp, product, executablePath, label, test, fixtureEnv
       tail = value.slice(-60);
     });
   }
+  let completed = false;
   try {
     phase = product + ' ' + label + ' main window';
     // The first BrowserWindow is a loading overlay that closes on startup.
@@ -132,11 +133,15 @@ async function useProfile(temp, product, executablePath, label, test, fixtureEnv
     phase = product + ' ' + label + ' content entry point';
     await page.locator('.primary-nav').getByRole('button',{name:/^(Downloads|Content download)$/}).click();
     await test({app,page,id,directory});
+    completed = true;
   } finally {
-    await Promise.race([app.close().catch(() => {}),wait(5000)]);
+    await Promise.race([app.close().catch(() => {}),wait(5000,undefined,{ref:false})]);
     if (child.exitCode === null && child.signalCode === null) child.kill();
+    if (leaked) {
+      console.error(product + ' QA_CREDENTIAL_LOG_SCAN_FAILED');
+      if (completed) assert.fail('QA credential leaked into launcher output');
+    }
   }
-  assert.equal(leaked,false,'QA credential leaked into launcher output');
 }
 
 async function waitForCommit(page, id, directory, kind, matcher, sample) {
@@ -295,16 +300,25 @@ async function openDirectFixture(page,sample) {
   await page.getByRole('button',{name:'Install selected content and dependencies',exact:true}).click();
 }
 
-async function assertDirectFixtureBoundary(app) {
+async function assertDirectFixtureBoundary(app, product, scenario) {
   const evidence = await app.evaluate(() => globalThis.amberDirectFixtureEvidence());
-  assert.equal(evidence.invalidRequests,0);
-  assert.equal(evidence.amberRequests,0);
-  assert.equal(evidence.unapprovedRedirectRequests,0);
-  assert.equal(evidence.unauthorizedCredentialRequests,0);
-  assert.ok(evidence.verifiedReceiptReads>0,'Installed credential loader did not use the in-memory receipt');
-  assert.ok(evidence.requests.some(([host,path])=>host==='api.curseforge.com' && path==='/v1/mods/search'));
-  assert.ok(evidence.requests.some(([host,path])=>host==='api.curseforge.com' && path==='/v1/mods/123/files/456'));
-  return evidence.requests.filter(([host])=>host!=='api.curseforge.com');
+  const found = route => evidence.requests.some(([host,path])=>host==='api.curseforge.com' && path===route);
+  const cdnRequests = evidence.requests.filter(([host])=>host!=='api.curseforge.com');
+  const {invalidRequests,amberRequests,unapprovedRedirectRequests,unauthorizedCredentialRequests,verifiedReceiptReads} = evidence;
+  const searchVerified = found('/v1/mods/search');
+  const fileVerified = found('/v1/mods/123/files/456');
+  console.log(product + ' DIRECT_FIXTURE_BOUNDARY ' + scenario + ' ' + JSON.stringify({
+    invalidRequests,amberRequests,unapprovedRedirectRequests,unauthorizedCredentialRequests,verifiedReceiptReads,
+    searchVerified,fileVerified,edgeRequests:cdnRequests.filter(([host])=>host==='edge.forgecdn.net').length,
+    handoffRequests:cdnRequests.filter(([host])=>host==='mediafilez.forgecdn.net').length
+  }));
+  assert.equal(invalidRequests,0);
+  assert.equal(amberRequests,0);
+  assert.equal(unapprovedRedirectRequests,0);
+  assert.equal(unauthorizedCredentialRequests,0);
+  assert.ok(verifiedReceiptReads>0,'Installed credential loader did not use the in-memory receipt');
+  assert.ok(searchVerified && fileVerified);
+  return cdnRequests;
 }
 
 async function directSetupFixture() {
@@ -341,12 +355,11 @@ async function directSetupFixture() {
 
     let committedId;
     await useProfile(temp,product,executable,'offline-direct',async ({app,page,id,directory}) => {
-      await app.evaluate(() => globalThis.amberDirectFixtureEvidence(true));
       phase = product + ' search, select compatible file and install in the content UI';
       await openDirectFixture(page,sample);
       phase = product + ' verify official transport, installation transaction and SHA-1';
       const installedPath = await waitForCommit(page,id,directory,'content',selected,sample);
-      assert.deepEqual(await assertDirectFixtureBoundary(app),[['edge.forgecdn.net',path],['mediafilez.forgecdn.net',path]]);
+      assert.deepEqual(await assertDirectFixtureBoundary(app,product,'install'),[['edge.forgecdn.net',path],['mediafilez.forgecdn.net',path]]);
       for (const name of ['content.json','content-task.json']) {
         const report = await readFile(join(directory,name),'utf8');
         assert.ok(!/AMBER_QA_FAKE_[a-f0-9-]{36}/i.test(report),'QA credential leaked into a task report');
@@ -369,14 +382,15 @@ async function directSetupFixture() {
     },fixtureEnvironment(false),committedId);
 
     await useProfile(temp,product,executable,'offline-denied-redirect',async ({app,page,id,directory}) => {
-      await app.evaluate(() => globalThis.amberDirectFixtureEvidence(true));
       phase = product + ' unapproved CDN redirect from the content UI';
       await openDirectFixture(page,sample);
       await page.waitForFunction(async id=>{
         const status=await window.amberDesktop.status(id);
         return status.jobs.some(job=>job.kind==='content'&&job.instanceId===id&&job.state==='failed');
       },id);
-      assert.deepEqual(await assertDirectFixtureBoundary(app),[['edge.forgecdn.net',path]]);
+      phase = product + ' verify refused redirect transport and credential scope';
+      assert.deepEqual(await assertDirectFixtureBoundary(app,product,'denied'),[['edge.forgecdn.net',path]]);
+      phase = product + ' verify refused redirect left no installed file or manifest entry';
       await assert.rejects(access(join(directory,'mods',sample.filename)),{code:'ENOENT'});
       assert.equal((await page.evaluate(id=>window.amberDesktop.contentList(id),id)).some(selected),false);
       console.log(product + ' OFFLINE_BUNDLED_DIRECT_UNAPPROVED_REDIRECT_BLOCKED');
@@ -477,4 +491,10 @@ try {
 } catch (error) {
   reportFailure(error);
   process.exitCode = 1;
+} finally {
+  if (process.argv.includes('--direct-fixture')) {
+    // The hosted Playwright driver may hold open pipes after Electron exits.
+    await Promise.all([process.stdout,process.stderr].map(stream=>new Promise(resolve=>stream.write('',resolve))));
+    process.exit(process.exitCode || 0);
+  }
 }
