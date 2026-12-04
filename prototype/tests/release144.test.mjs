@@ -59,7 +59,7 @@ test('CurseForge updates authorize exact files and retain disabled state; Quilt-
   if(parts.length===4)return Response.json({data:{id:modId,allowModDistribution:true}});
   const fileId=Number(parts[5]),exact='cf-'+modId+'-'+fileId,file=f.versions[exact].files[0];
   authorized.push(exact);
-  return Response.json({data:{modId,id:fileId,downloadUrl:file.url,fileLength:file.size,hashes:[{algo:1,value:file.hashes.sha1}]}});
+  return Response.json({data:{modId,id:fileId,isAvailable:true,downloadUrl:file.url,fileLength:file.size,hashes:[{algo:1,value:file.hashes.sha1}]}});
  };
  await rename(join(f.dir,'mods',oldVersion+'.jar'),join(f.dir,'mods',oldVersion+'.jar.disabled'));
  assert.equal((await f.updates.scan(id)).rows.find(r=>r.projectId===project).versionId,target);

@@ -165,7 +165,7 @@ for(const provider of ['modrinth','curseforge'])test(provider+' official source:
   if(provider==='curseforge')assert.equal(new Headers(options.headers).get('x-api-key'),'test-only-room-key');
   if(address==='https://api.curseforge.com/v1/mods/123')return Response.json({data:{id:123,allowModDistribution:!restricted}});
   if(address==='https://api.curseforge.com/v1/mods/123/files/456')return Response.json({data:{
-    id:456,modId:123,downloadUrl:url,fileLength:bytes.length,hashes:[{algo:1,value:sha1}]
+    id:456,modId:123,isAvailable:!restricted,downloadUrl:url,fileLength:bytes.length,hashes:[{algo:1,value:sha1}]
   }});
   assert.equal(address,url);
   downloaded++;return new Response(bytes,{headers:{'Content-Length':String(bytes.length)}});
