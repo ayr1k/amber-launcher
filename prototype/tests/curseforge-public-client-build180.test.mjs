@@ -10,7 +10,7 @@ import test from 'node:test';
 import {approvedCurseForgeBackend} from '../desktop/curseforge-approved180.mjs';
 import {curseKey141} from '../desktop/curseforge-key141.mjs';
 import {curseForgePublicClientFilename} from '../desktop/curseforge-public-client180.mjs';
-import {directCurseForgeBuildFlag, directCurseForgeInput, publicCurseForgeBuildEnvironment,
+import {directCurseForgeBindingInput, directCurseForgeBuildFlag, directCurseForgeInput, publicCurseForgeBuildEnvironment,
   takePublicCurseForgeBuildConfig} from '../scripts/curseforge-public-client-build180.mjs';
 
 import {assertDirectReleaseProtection,assertReviewedDirectRelease} from '../scripts/curseforge-public-release180.mjs';
@@ -24,6 +24,8 @@ const record = {
     credentialSha256:createHash('sha256').update(fixture).digest('hex')
   }
 };
+const attested = {fixture:{scope:'amber-and-ambere-windows-public-api-and-edge',
+  evidenceSource:'maintainer-attestation',attestedBy:'test-owner',attestedOn:'2026-12-04',issuerReference:null}};
 const env = credential => ({AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID:'fixture',[directCurseForgeInput]:credential});
 const cleanSystem = () => Object.fromEntries(
   ['PATH','SYSTEMROOT','WINDIR','TEMP','TMP'].flatMap(name=>process.env[name]?[[name,process.env[name]]]:[])
@@ -58,11 +60,34 @@ test('release input is distinct from the private runtime and backend, fails clos
   assert.deepEqual(publicCurseForgeBuildEnvironment(config,{}),env(fixture));
 });
 
+test('maintainer attestation requires an independently supplied binding to the exact record and credential',()=>{
+  const hash = createHash('sha256').update(fixture).digest('hex');
+  const binding = 'fixture:' + hash;
+  const disabled = {...env(fixture),[directCurseForgeBindingInput]:binding};
+  assert.equal(takePublicCurseForgeBuildConfig([],disabled,attested),null);
+  assert.ok(!Object.hasOwn(disabled,directCurseForgeInput));
+  assert.ok(!Object.hasOwn(disabled,directCurseForgeBindingInput));
+
+  for (const wrong of [undefined,hash,'other:'+hash,'fixture:'+'0'.repeat(64)]) {
+    const inputs = {...env(fixture),[directCurseForgeBindingInput]:wrong};
+    assert.throws(()=>takePublicCurseForgeBuildConfig(flags,inputs,attested),error=>{
+      assert.equal(error.code,'CURSEFORGE_PUBLIC_CLIENT_CONFIG');
+      assert.ok(!error.stack.includes(fixture) && !error.stack.includes(hash));
+      return true;
+    });
+    assert.ok(!Object.hasOwn(inputs,directCurseForgeInput));
+    assert.ok(!Object.hasOwn(inputs,directCurseForgeBindingInput));
+  }
+  const expected = {...env(fixture),[directCurseForgeBindingInput]:binding};
+  const config = takePublicCurseForgeBuildConfig(flags,{...expected},attested);
+  assert.deepEqual(publicCurseForgeBuildEnvironment(config,{}),expected);
+});
+
 test('real Windows packaging entry points fail before dependencies or artifacts when no approval has been committed',()=>{
   const root = fileURLToPath(new URL('..',import.meta.url));
   for(const [file,args,pattern] of [
-    ['package-editions.mjs',flags,/lacks a matching issuer-approved/],
-    ['release-verify-build.mjs',[...flags,'--windows-only'],/lacks a matching issuer-approved/],
+    ['package-editions.mjs',flags,/lacks a matching reviewed/],
+    ['release-verify-build.mjs',[...flags,'--windows-only'],/lacks a matching reviewed/],
     ['package-all141.mjs',flags,/only available through the Windows edition packager/]
   ]){
     const result = spawnSync(process.execPath,[join(root,'scripts',file),...args],{
@@ -92,7 +117,8 @@ test('default runtime preserves private process access and existing backend conf
 test('bundled runtime ignores private env and backend and safely rejects lost, corrupt or substituted receipts',t=>{
   const installed = mkdtempSync(join(tmpdir(),'amber-client-runtime-fixture-'));
   t.after(()=>rmSync(installed,{recursive:true,force:true}));
-  const tracked = ['curseforge-key141.mjs','curseforge-public-client180.mjs','curseforge-approved180.mjs'];
+  const tracked = ['curseforge-key141.mjs','curseforge-public-client180.mjs','curseforge-approved180.mjs',
+    'curseforge-public-client-binding180.mjs'];
   for(const name of tracked)copyFileSync(new URL('../desktop/'+name,import.meta.url),join(installed,name));
   writeFileSync(join(installed,'curseforge-public-client-mode180.mjs'),"export const publicCurseForgeClientApprovalId = 'fixture';\n");
   writeFileSync(join(installed,'curseforge-public-client-approvals180.mjs'),
@@ -128,12 +154,13 @@ test('bundled runtime ignores private env and backend and safely rejects lost, c
 });
 
 
-test('direct release preflight accepts exactly the reviewed manual source and complete issuer record',()=>{
+test('direct release preflight accepts exactly the reviewed manual source and complete authorization record',()=>{
   const sha = 'a'.repeat(40);
   const dispatch = {GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REPOSITORY:'ayr1k/amber-launcher',
     GITHUB_REF:'refs/heads/main',GITHUB_REF_TYPE:'branch',GITHUB_SHA:sha,GITHUB_WORKFLOW_SHA:sha,
     EXPECTED_SOURCE_SHA:sha,AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID:'fixture'};
   assert.equal(assertReviewedDirectRelease(dispatch,sha,false,record),sha);
+  assert.equal(assertReviewedDirectRelease(dispatch,sha,false,attested),sha);
   for (const override of [
     {GITHUB_EVENT_NAME:'pull_request'}, {GITHUB_EVENT_NAME:'pull_request_target'},
     {GITHUB_EVENT_NAME:'push'}, {GITHUB_REPOSITORY:'someone-fork/amber-launcher'},
@@ -145,8 +172,11 @@ test('direct release preflight accepts exactly the reviewed manual source and co
   assert.throws(()=>assertReviewedDirectRelease(dispatch,sha,true,record),/clean checkout/);
   for (const approvals of [{}, {fixture:{...record.fixture,issuerReference:''}},
     {fixture:{...record.fixture,credentialSha256:'not-a-digest'}},
-    {fixture:{...record.fixture,scope:'private-use-only'}}]) {
-    assert.throws(()=>assertReviewedDirectRelease(dispatch,sha,false,approvals),/complete issuer approval/);
+    {fixture:{...record.fixture,scope:'private-use-only'}},
+    {fixture:{...attested.fixture,issuerReference:'pretend-issuer'}},
+    {fixture:{...attested.fixture,credentialSha256:'0'.repeat(64)}},
+    {fixture:{...attested.fixture,attestedBy:''}}]) {
+    assert.throws(()=>assertReviewedDirectRelease(dispatch,sha,false,approvals),/complete authorization record/);
   }
 });
 

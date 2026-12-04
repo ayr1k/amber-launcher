@@ -283,7 +283,7 @@ async function scanDefaultInstallation(executablePath) {
   for (const name of ['curseforge-approved-backend.json','curseforge-public-client.json','qa-curseforge-direct-fixture180.mjs']) {
     await assert.rejects(access(join(desktop,name)),{code:'ENOENT'});
   }
-  for (const name of ['curseforge-direct180.mjs','curseforge-public-client180.mjs','curseforge-public-client-approvals180.mjs']) {
+  for (const name of ['curseforge-direct180.mjs','curseforge-public-client180.mjs','curseforge-public-client-approvals180.mjs','curseforge-public-client-binding180.mjs']) {
     assert.ok((await readFile(join(desktop,name))).equals(await readFile(join(process.cwd(),'desktop',name))));
   }
   assert.match(await readFile(join(desktop,'curseforge-public-client-mode180.mjs'),'utf8'),
@@ -398,6 +398,8 @@ async function prepareDirectFixture(desktop,product,sample,payload) {
     "export const publicCurseForgeClientApprovalId = 'hosted-offline-qa';\n");
   await writeFile(join(desktop,'curseforge-public-client-approvals180.mjs'),
     'export const curseForgePublicClientApprovals = globalThis.amberDirectFixtureApprovals;\n');
+  await writeFile(join(desktop,'curseforge-public-client-binding180.mjs'),
+    'export const publicCurseForgeClientBinding = globalThis.amberDirectFixtureBinding;\n');
   return {AMBER_QA_DIRECT_DATA:JSON.stringify({product,sample,base64:payload.toString('base64')})};
 }
 
@@ -431,7 +433,7 @@ async function withAmberServiceBlocked(test) {
 
 async function directSetup(live) {
   for (const key of ['AMBER_CURSEFORGE_API_KEY','AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL',
-    'AMBER_CURSEFORGE_APPROVED_API_BASE','AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID']) {
+    'AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING','AMBER_CURSEFORGE_APPROVED_API_BASE','AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID']) {
     assert.ok(!Object.hasOwn(process.env,key),'The installed-app acceptance must receive no credential or relay override');
   }
   if (live) {

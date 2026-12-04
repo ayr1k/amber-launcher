@@ -20,7 +20,7 @@ export function assertReviewedDirectRelease(env, checkoutSha, dirty, approvals) 
   try {
     approvedPublicCurseForgeClient(env.AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID, approvals);
   } catch {
-    throw Error('The reviewed source lacks a complete issuer approval for both public Windows clients.');
+    throw Error('The reviewed source lacks a complete authorization record for both public Windows clients.');
   }
   return sha;
 }

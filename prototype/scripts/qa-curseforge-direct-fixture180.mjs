@@ -14,7 +14,8 @@ const userAgent = (product === 'AMBER' ? 'ayr1k/amber-launcher' : 'ayr1k/AmberE'
 const unapproved = 'https://unapproved-host.invalid';
 if (!process.argv.includes('--amber-qa-direct-fixture') || !['AMBER','AmberE'].includes(product) ||
     Object.hasOwn(process.env,'AMBER_CURSEFORGE_API_KEY') ||
-    Object.hasOwn(process.env,'AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL')) {
+    Object.hasOwn(process.env,'AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL') ||
+    Object.hasOwn(process.env,'AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING')) {
   throw new Error('Hosted fixture requires an isolated credential-free process environment');
 }
 
@@ -27,10 +28,13 @@ let verifiedReceiptReads = 0;
 globalThis.amberDirectFixtureApprovals = Object.freeze({
   [approvalId]: Object.freeze({
     scope:'amber-and-ambere-windows-public-api-and-edge',
-    issuerReference:'isolated hosted test',
-    credentialSha256:createHash('sha256').update(key).digest('hex')
+    evidenceSource:'maintainer-attestation',
+    attestedBy:'offline-ci',
+    attestedOn:'2026-12-04',
+    issuerReference:null
   })
 });
+globalThis.amberDirectFixtureBinding = approvalId + ':' + createHash('sha256').update(key).digest('hex');
 fs.readFileSync = function(path,...options) {
   if (path instanceof URL && path.href === receiptUrl) {
     verifiedReceiptReads++;

@@ -74,11 +74,17 @@ for(const edition of editions){
  const config={appId:'io.github.ayr1k.'+edition,productName:name,asar:false,npmRebuild:false,electronVersion:pkg.devDependencies.electron,electronDist:crossWindowsDist||join(root,'node_modules/electron/dist'),directories:{output:out,buildResources:join(stage,'build')},files:['desktop/**/*','dist/client/**/*','package.json','LICENSE','THIRD_PARTY_NOTICES.md','!node_modules/**','!desktop/bin/seed-engine-linux-*','!desktop/bin/seed-engine-darwin-*','!desktop/bin/seed-engine-freebsd-*','!**/*.ttf','!dist/client/assets/sodium.png','!dist/client/assets/lithium.png','!dist/client/assets/iris.png','!dist/client/assets/modmenu.png','!dist/client/assets/fabric-api.png'],extraResources:[{from:join(stage,'desktop/plugin-kit/sdk.d.ts'),to:'app/desktop/plugin-kit/sdk.d.ts'}],extraFiles:[{from:join(root,'PLATFORMS-1.3.5.md'),to:'PLATFORMS-1.3.5.md'},{from:join(stage,'CHANGELOG.md'),to:'CHANGELOG.md'},{from:join(stage,'RELEASE-ACCEPTANCE.md'),to:'RELEASE-ACCEPTANCE.md'}],win:{target:[{target:'nsis',arch:['x64']}],executableName:name,icon:join(stage,'build/icon.ico'),signAndEditExecutable:true},nsis:{oneClick:false,perMachine:false,allowElevation:false,allowToChangeInstallationDirectory:true,createDesktopShortcut:true,createStartMenuShortcut:true,shortcutName:name,deleteAppDataOnUninstall:false,runAfterFinish:false,installerLanguages:['zh_CN','en_US'],displayLanguageSelector:true,include:join(stage,'build/installer.nsh'),installerIcon:join(stage,'build/icon.ico'),uninstallerIcon:join(stage,'build/icon.ico'),artifactName:name+'-${version}-Setup-${arch}.exe'}};
  if(process.argv.includes('--stage-only'))continue;
  const clientPath=join(stage,'desktop',curseForgePublicClientFilename);
+ const bindingPath=join(stage,'desktop','curseforge-public-client-binding180.mjs');
  try{
-  if(publicClient)await writeFile(clientPath,JSON.stringify(publicClient),{flag:'wx'});
+  if(publicClient){
+   const {binding,...receipt}=publicClient;
+   if(binding)await writeFile(bindingPath,'export const publicCurseForgeClientBinding = '+JSON.stringify(binding)+';\n');
+   await writeFile(clientPath,JSON.stringify(receipt),{flag:'wx'});
+  }
   await build({projectDir:stage,config,targets:Platform.WINDOWS.createTarget('nsis',Arch.x64),publish:'never'});
  }finally{
   if(publicClient)await rm(clientPath,{force:true});
+  if(publicClient?.binding)await rm(bindingPath,{force:true});
  }
  const filename=`${name}-${pkg.version}-Setup-x64.exe`;await access(join(out,filename));await copyFile(join(out,filename),join(base,filename));
  await writeFile(join(base,filename+'.provenance.json'),JSON.stringify({...provenance,product:name},null,2));
