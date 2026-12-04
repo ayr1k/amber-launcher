@@ -9,7 +9,7 @@ const handoff = 'https://mediafilez.forgecdn.net';
 const projectPath = '/v1/mods/123';
 const filePath = projectPath + '/files/456';
 const payloadPath = '/files/100/456/hosted-direct-fixture.jar';
-const {product, sample, base64, denyRedirect} = JSON.parse(process.env.AMBER_QA_DIRECT_DATA ?? '{}');
+const {product, sample, base64} = JSON.parse(process.env.AMBER_QA_DIRECT_DATA ?? '{}');
 const userAgent = (product === 'AMBER' ? 'ayr1k/amber-launcher' : 'ayr1k/AmberE') + '/1.8.0 ';
 const unapproved = 'https://unapproved-host.invalid';
 if (!process.argv.includes('--qa-ui') || !['AMBER','AmberE'].includes(product) ||
@@ -52,11 +52,28 @@ let invalidRequests = 0;
 let amberRequests = 0;
 let unapprovedRedirectRequests = 0;
 let unauthorizedCredentialRequests = 0;
+let denyRedirect = false;
 
 globalThis.amberDirectFixtureEvidence = () => ({
   requests:[...requests], invalidRequests, amberRequests, verifiedReceiptReads,
   unapprovedRedirectRequests, unauthorizedCredentialRequests
 });
+globalThis.amberDirectFixtureRejectRedirect = async () => {
+  const {officialFetch} = await import('./download.mjs');
+  const address = edge + payloadPath;
+  denyRedirect = true;
+  try {
+    const response = await officialFetch(address,{
+      fetcher:globalThis.fetch, publicFile:true, authorizedEdgeURL:address
+    });
+    await response.body?.cancel().catch(() => {});
+    return false;
+  } catch (error) {
+    return error.code==='CURSEFORGE_DIRECT_REQUEST' && error.status===403 && error.host==='edge.forgecdn.net';
+  } finally {
+    denyRedirect = false;
+  }
+};
 globalThis.fetch = async (input, options) => {
   const url = new URL(String(input));
   const headers = new Headers(options?.headers);

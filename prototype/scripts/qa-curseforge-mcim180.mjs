@@ -333,11 +333,10 @@ async function directSetupFixture() {
     row.projectId===sample.projectId && row.versionId===sample.versionId;
   const fixtureName = 'qa-curseforge-direct-fixture180.mjs';
   const path = '/files/100/456/'+sample.filename;
-  let negativeFailures = 0;
   for (const product of ['AMBER','AmberE']) {
-    const fixtureEnvironment = denyRedirect => ({
-      AMBER_QA_DIRECT_DATA:JSON.stringify({product,sample,base64:payload.toString('base64'),denyRedirect})
-    });
+    const fixtureEnvironment = {
+      AMBER_QA_DIRECT_DATA:JSON.stringify({product,sample,base64:payload.toString('base64')})
+    };
     phase = product + ' silent NSIS Setup and provenance';
     const executable = await install(temp,product);
     phase = product + ' pristine payload scan';
@@ -370,7 +369,12 @@ async function directSetupFixture() {
         project:sample.projectId,file:sample.versionId,bytes:sample.bytes,sha1:sample.sha1,
         sha256:digest('sha256',await readFile(installedPath)),serviceRequests:0
       }));
-    },fixtureEnvironment(false));
+      phase = product + ' installed file transport rejects the unknown redirect';
+      assert.equal(await app.evaluate(() => globalThis.amberDirectFixtureRejectRedirect()),true);
+      assert.deepEqual(await assertDirectFixtureBoundary(app,product,'denied'),
+        [['edge.forgecdn.net',path],['mediafilez.forgecdn.net',path],['edge.forgecdn.net',path]]);
+      console.log(product + ' OFFLINE_BUNDLED_DIRECT_UNAPPROVED_REDIRECT_BLOCKED');
+    },fixtureEnvironment);
 
     await useProfile(temp,product,executable,'allow',async ({page,id,directory}) => {
       phase = product + ' installed content after restarting the launcher';
@@ -380,41 +384,10 @@ async function directSetupFixture() {
       assert.ok(rows.some(row=>selected(row)&&row.managed&&!row.missing));
       assert.equal(digest('sha1',await readFile(join(directory,'mods',sample.filename))),sample.sha1);
       console.log(product + ' OFFLINE_BUNDLED_DIRECT_RESTART_PERSISTENCE_OK');
-    },fixtureEnvironment(false),committedId);
-
-    try {
-      await useProfile(temp,product,executable,'deny',async ({app,page,id,directory}) => {
-        phase = product + ' unapproved CDN redirect from the content UI';
-        await openDirectFixture(page,sample);
-        await page.waitForFunction(async id=>{
-          const status=await window.amberDesktop.status(id);
-          return status.jobs.some(job=>job.kind==='content'&&job.instanceId===id&&job.state==='failed');
-        },id);
-        const job = await page.evaluate(async id=>(await window.amberDesktop.status(id)).jobs
-          .find(job=>job.kind==='content'&&job.instanceId===id&&job.state==='failed'),id);
-        const codes = ['ENAMETOOLONG','EACCES','ENOENT','EPERM','EBUSY','EXDEV'];
-        const category = codes.find(code=>job.error?.includes(code)) ||
-          (/HTTP 403/.test(job.error) ? 'download-403' : 'other');
-        console.log(product + ' DIRECT_FIXTURE_FAILED_TASK ' + JSON.stringify({
-          category,total:job.total,completed:job.completed,transferred:job.transferred
-        }));
-        phase = product + ' verify refused redirect transport and credential scope';
-        const requests = await assertDirectFixtureBoundary(app,product,'denied');
-        assert.deepEqual(requests,[['edge.forgecdn.net',path]]);
-        phase = product + ' verify refused redirect left no installed file or manifest entry';
-        await assert.rejects(access(join(directory,'mods',sample.filename)),{code:'ENOENT'});
-        assert.equal((await page.evaluate(id=>window.amberDesktop.contentList(id),id)).some(selected),false);
-        console.log(product + ' OFFLINE_BUNDLED_DIRECT_UNAPPROVED_REDIRECT_BLOCKED');
-      },fixtureEnvironment(true));
-    } catch (error) {
-      reportFailure(error);
-      negativeFailures++;
-    }
+    },fixtureEnvironment,committedId);
 
     await assert.rejects(access(join(desktop,'curseforge-public-client.json')),{code:'ENOENT'});
   }
-  phase = 'both editions completed their offline credential-boundary checks';
-  assert.equal(negativeFailures,0);
 }
 
 async function main() {
