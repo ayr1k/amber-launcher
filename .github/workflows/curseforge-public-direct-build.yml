@@ -80,6 +80,14 @@ jobs:
           $pnpmCli = Join-Path (Split-Path -Parent $pnpmPackage) $pnpmBin
           node scripts/release-verify-build.mjs --source-sha $env:EXPECTED_SOURCE_SHA --pnpm $pnpmCli --windows-only --public --curseforge-public-direct
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify both installed Windows editions against official CurseForge
+        timeout-minutes: 8
+        env:
+          EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
+          AMBER_TASK_HEAD: ${{ github.sha }}
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
+          AMBER_TEST_RUNNER: ${{ runner.environment }}
+        run: node scripts/qa-curseforge-mcim180.mjs --protected-direct
       - name: Report only installer hashes
         shell: pwsh
         run: |

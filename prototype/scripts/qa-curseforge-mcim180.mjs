@@ -4,12 +4,13 @@ import {execFile} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {createHash, randomUUID} from 'node:crypto';
 import {lookup} from 'node:dns/promises';
-import {access, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, writeFile} from 'node:fs/promises';
-import {dirname, join} from 'node:path';
+import {access, appendFile, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, writeFile} from 'node:fs/promises';
+import {dirname, join, resolve} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {_electron} from 'playwright-core';
 import {qualifyRecentSample} from './qa-mcim-recent180.mjs';
+import {assertReviewedDirectRelease} from './curseforge-public-release180.mjs';
 
 const run = promisify(execFile);
 const allowedEnvironment = () => Object.fromEntries(
@@ -63,14 +64,15 @@ async function authorImportSeed(destination) {
   console.log('AUTHOR_IMPORT_SEED_VERIFIED ' + sha256);
 }
 
-async function install(temp, product) {
+async function install(temp, product, channel = 'local') {
   const target = join(temp, product, 'program');
   await mkdir(target, {recursive:true});
   const installer = join(process.cwd(), 'releases', '1.8.0', product + '-1.8.0-Setup-x64.exe');
   const sidecar = JSON.parse(await readFile(installer + '.provenance.json', 'utf8'));
   assert.equal(sidecar.commit, process.env.AMBER_TASK_HEAD);
   assert.equal(sidecar.product, product);
-  assert.equal(sidecar.channel, 'local');
+  assert.equal(sidecar.channel, channel);
+  if (channel==='public') assert.equal(sidecar.curseForgePublicClientApproval,process.env.AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID);
   await run('pwsh', ['-NoProfile','-Command', [
     "$p = Start-Process -FilePath $env:AMBER_QA_INSTALLER -ArgumentList ('/S /currentuser /D=' + $env:AMBER_QA_TARGET) -Wait -PassThru -WindowStyle Hidden;",
     'exit $p.ExitCode'
@@ -81,13 +83,16 @@ async function install(temp, product) {
   return join(target, product + '.exe');
 }
 
-async function useProfile(temp, product, executablePath, label, test, fixtureEnvironment = {}, reopenId) {
-  const profile = join(temp, product, label);
-  const library = join(profile, 'library');
+async function useProfile(temp, product, executablePath, label, test, fixtureEnvironment = {}, reopenId, appData) {
+  const isolated = join(temp, product, label);
+  const profile = appData ? join(appData,product) : isolated;
+  const library = join(isolated,'library');
   const id = reopenId ?? randomUUID(), directory = join(library, 'instances', id);
   if (!reopenId) {
+    // Normal startup uses the disposable Windows runner's real, unused product directory.
+    if (appData) await mkdir(profile);
     await mkdir(join(directory,'mods'), {recursive:true});
-    await mkdir(join(profile,'local'));
+    await mkdir(join(isolated,'local'));
     const metadata = JSON.stringify({id:'1.21.1',javaVersion:{majorVersion:21}});
     await writeFile(join(directory,'version.json'), metadata);
     await writeFile(join(directory,'instance.json'), JSON.stringify({schema:1,id,game:'1.21.1',loader:'neoforge',
@@ -95,12 +100,16 @@ async function useProfile(temp, product, executablePath, label, test, fixtureEnv
       createdAt:new Date().toISOString()}));
     await writeFile(join(profile,'storage.json'), JSON.stringify({schema:1,path:library,onboarded:true}));
   }
-  const env = {...allowedEnvironment(),AMBER_SMOKE_ROOT:profile,LOCALAPPDATA:join(profile,'local'),...fixtureEnvironment};
+  const env = {...allowedEnvironment(),LOCALAPPDATA:join(isolated,'local'),...fixtureEnvironment};
+  if (!appData) env.AMBER_SMOKE_ROOT = profile;
   const offlineFixture = Boolean(fixtureEnvironment.AMBER_QA_DIRECT_DATA);
-  const hostRules = offlineFixture?'MAP * ~NOTFOUND, EXCLUDE localhost':'MAP *.ayuki-ayr1k.com ~NOTFOUND, MAP ayuki-ayr1k.com ~NOTFOUND';
+  const hostRules = offlineFixture ? 'MAP * ~NOTFOUND, EXCLUDE localhost' :
+    'MAP *.ayuki-ayr1k.com ~NOTFOUND, MAP ayuki-ayr1k.com ~NOTFOUND, MAP ayr1k.github.io ~NOTFOUND';
+  const args = ['--no-proxy-server','--host-resolver-rules='+hostRules];
+  if (offlineFixture) args.push('--amber-qa-direct-fixture');
+  if (!appData) args.push('--qa-ui');
   phase = product + ' ' + label + ' packaged launch';
-  const app = await _electron.launch({executablePath, env, chromiumSandbox:true, timeout:30000,
-    args:['--qa-ui','--host-resolver-rules='+hostRules]});
+  const app = await _electron.launch({executablePath,env,args,chromiumSandbox:true,timeout:30000});
   const child = app.process();
   let leaked = false;
   if (offlineFixture) for (const stream of [child.stdout,child.stderr]) {
@@ -113,6 +122,10 @@ async function useProfile(temp, product, executablePath, label, test, fixtureEnv
   }
   let completed = false;
   try {
+    if (appData) {
+      const actual = await app.evaluate(({app})=>app.getPath('userData'));
+      assert.equal(resolve(actual).toLowerCase(),resolve(profile).toLowerCase());
+    }
     phase = product + ' ' + label + ' main window';
     // The first BrowserWindow is a loading overlay that closes on startup.
     let page;
@@ -284,7 +297,7 @@ async function scanDefaultInstallation(executablePath) {
   return desktop;
 }
 
-async function openDirectFixture(page,sample) {
+async function installDirectFromContent(page,sample) {
   await page.locator('.store-search input').fill(sample.title);
   await page.getByRole('combobox',{name:/^Content platform/}).click();
   await page.getByRole('option',{name:'CurseForge',exact:true}).click();
@@ -321,72 +334,146 @@ async function assertDirectFixtureBoundary(app, product, scenario) {
   return cdnRequests;
 }
 
-async function directSetupFixture() {
-  const temp = await mkdtemp(join(await realpath(process.env.RUNNER_TEMP),'cf-'));
-  const payload = Buffer.from(createRequire(import.meta.url)('../desktop/vendor/fflate.cjs').zipSync({
-    'META-INF/neoforge.mods.toml': Buffer.from('modLoader="javafml"\nloaderVersion="[1,)"\nlicense="CC0-1.0"\n[[mods]]\nmodId="amber_qa_direct_fixture"\nversion="1.0"\n')
-  }));
-  const sample = {title:'AMBER Hosted Direct Fixture',versionTitle:'Fixture 1.0 for NeoForge',
-    projectId:'cf-123',versionId:'cf-123-456',filename:'hosted-direct-fixture.jar',
-    bytes:payload.length,sha1:digest('sha1',payload)};
+async function verifyDirectInstall(temp,appData,product,executable,sample,fixtureEnvironment = {}) {
   const selected = row => row.enabled===true && row.relative==='mods/'+sample.filename &&
     row.projectId===sample.projectId && row.versionId===sample.versionId;
-  const fixtureName = 'qa-curseforge-direct-fixture180.mjs';
+  const offline = Boolean(fixtureEnvironment.AMBER_QA_DIRECT_DATA);
+  const marker = offline ? 'OFFLINE_BUNDLED_DIRECT' : 'LIVE_BUNDLED_DIRECT';
   const path = '/files/100/456/'+sample.filename;
-  for (const product of ['AMBER','AmberE']) {
-    const fixtureEnvironment = {
-      AMBER_QA_DIRECT_DATA:JSON.stringify({product,sample,base64:payload.toString('base64')})
-    };
-    phase = product + ' silent NSIS Setup and provenance';
-    const executable = await install(temp,product);
-    phase = product + ' pristine payload scan';
-    const desktop = await scanDefaultInstallation(executable);
-    console.log(product + ' CLEAN_NSIS_INSTALL_AND_NO_FAKE_CREDENTIAL_OK ' + process.env.AMBER_TASK_HEAD);
-    // These overrides live in the installed QA copy under RUNNER_TEMP. There is no
-    // credential file. The real application loader reads only a process-local receipt.
-    const bootstrap = join(desktop,'bootstrap148.mjs');
-    const pristine = await readFile(bootstrap);
-    await copyFile(join(process.cwd(),'scripts',fixtureName),join(desktop,fixtureName));
-    await writeFile(bootstrap,Buffer.concat([Buffer.from("import './" + fixtureName + "';\n"),pristine]));
-    await writeFile(join(desktop,'curseforge-public-client-mode180.mjs'),
-      "export const publicCurseForgeClientApprovalId = 'hosted-offline-qa';\n");
-    await writeFile(join(desktop,'curseforge-public-client-approvals180.mjs'),
-      'export const curseForgePublicClientApprovals = globalThis.amberDirectFixtureApprovals;\n');
+  let committedId;
 
-    let committedId;
-    await useProfile(temp,product,executable,'allow',async ({app,page,id,directory}) => {
-      phase = product + ' search, select compatible file and install in the content UI';
-      await openDirectFixture(page,sample);
-      phase = product + ' verify official transport, installation transaction and SHA-1';
-      const installedPath = await waitForCommit(page,id,directory,'content',selected,sample);
-      assert.deepEqual(await assertDirectFixtureBoundary(app,product,'install'),[['edge.forgecdn.net',path],['mediafilez.forgecdn.net',path]]);
+  async function verifyBytes(file) {
+    const data = await readFile(file);
+    assert.equal(data.length,sample.bytes);
+    assert.equal(digest('sha1',data),sample.sha1);
+    assert.equal(digest('sha256',data),sample.sha256);
+  }
+
+  await useProfile(temp,product,executable,'direct',async ({app,page,id,directory}) => {
+    phase = product + ' search, select compatible file and install in the content UI';
+    await installDirectFromContent(page,sample);
+    phase = product + ' verify transaction and installed bytes';
+    const installedPath = await waitForCommit(page,id,directory,'content',selected,sample);
+    await verifyBytes(installedPath);
+    if (offline) {
+      assert.deepEqual(await assertDirectFixtureBoundary(app,product,'install'),
+        [['edge.forgecdn.net',path],['mediafilez.forgecdn.net',path]]);
       for (const name of ['content.json','content-task.json']) {
         const report = await readFile(join(directory,name),'utf8');
         assert.ok(!/AMBER_QA_FAKE_[a-f0-9-]{36}/i.test(report),'QA credential leaked into a task report');
       }
-      committedId = id;
-      console.log(product + ' OFFLINE_BUNDLED_DIRECT_UI_COMMIT_OK ' + JSON.stringify({
-        project:sample.projectId,file:sample.versionId,bytes:sample.bytes,sha1:sample.sha1,
-        sha256:digest('sha256',await readFile(installedPath)),serviceRequests:0
-      }));
+    }
+    committedId = id;
+    console.log(product + ' ' + marker + '_UI_COMMIT_OK ' + JSON.stringify({
+      project:sample.projectId,file:sample.versionId,bytes:sample.bytes,sha1:sample.sha1,sha256:sample.sha256
+    }));
+    if (offline) {
       phase = product + ' installed file transport rejects the unknown redirect';
       assert.equal(await app.evaluate(() => globalThis.amberDirectFixtureRejectRedirect()),true);
       assert.deepEqual(await assertDirectFixtureBoundary(app,product,'denied'),
         [['edge.forgecdn.net',path],['mediafilez.forgecdn.net',path],['edge.forgecdn.net',path]]);
       console.log(product + ' OFFLINE_BUNDLED_DIRECT_UNAPPROVED_REDIRECT_BLOCKED');
-    },fixtureEnvironment);
+    }
+  },fixtureEnvironment,undefined,appData);
 
-    await useProfile(temp,product,executable,'allow',async ({page,id,directory}) => {
-      phase = product + ' installed content after restarting the launcher';
-      await page.locator('.store-tabs').getByRole('button',{name:/Installed content|已安装内容/i}).click();
-      await page.getByText(sample.title,{exact:true}).first().waitFor();
-      const rows = await page.evaluate(id=>window.amberDesktop.contentList(id),id);
-      assert.ok(rows.some(row=>selected(row)&&row.managed&&!row.missing));
-      assert.equal(digest('sha1',await readFile(join(directory,'mods',sample.filename))),sample.sha1);
-      console.log(product + ' OFFLINE_BUNDLED_DIRECT_RESTART_PERSISTENCE_OK');
-    },fixtureEnvironment,committedId);
+  await useProfile(temp,product,executable,'direct',async ({page,id,directory}) => {
+    phase = product + ' installed content after restarting the launcher';
+    await page.locator('.store-tabs').getByRole('button',{name:'Installed content',exact:true}).click();
+    await page.getByText(sample.title,{exact:true}).first().waitFor();
+    const rows = await page.evaluate(id=>window.amberDesktop.contentList(id),id);
+    assert.ok(rows.some(row=>selected(row)&&row.managed&&!row.missing));
+    await verifyBytes(join(directory,'mods',sample.filename));
+    console.log(product + ' ' + marker + '_RESTART_PERSISTENCE_OK');
+  },fixtureEnvironment,committedId,appData);
+}
 
-    await assert.rejects(access(join(desktop,'curseforge-public-client.json')),{code:'ENOENT'});
+async function prepareDirectFixture(desktop,product,sample,payload) {
+  const fixtureName = 'qa-curseforge-direct-fixture180.mjs';
+  const bootstrap = join(desktop,'bootstrap148.mjs');
+  const pristine = await readFile(bootstrap);
+  await copyFile(join(process.cwd(),'scripts',fixtureName),join(desktop,fixtureName));
+  await writeFile(bootstrap,Buffer.concat([Buffer.from("import './" + fixtureName + "';\n"),pristine]));
+  await writeFile(join(desktop,'curseforge-public-client-mode180.mjs'),
+    "export const publicCurseForgeClientApprovalId = 'hosted-offline-qa';\n");
+  await writeFile(join(desktop,'curseforge-public-client-approvals180.mjs'),
+    'export const curseForgePublicClientApprovals = globalThis.amberDirectFixtureApprovals;\n');
+  return {AMBER_QA_DIRECT_DATA:JSON.stringify({product,sample,base64:payload.toString('base64')})};
+}
+
+async function withAmberServiceBlocked(test) {
+  const hosts = join(process.env.SystemRoot,'System32','drivers','etc','hosts');
+  const original = await readFile(hosts);
+  const domains = [officialHost,'ayuki-ayr1k.com','ayr1k.github.io'];
+  const aliases = domains.join(' ');
+  const flush = () => run('ipconfig.exe',['/flushdns'],{env:allowedEnvironment(),windowsHide:true,timeout:10000});
+  let completed = false;
+  try {
+    phase = 'block only AMBER service domains for native DNS';
+    await writeFile(hosts,Buffer.concat([original,Buffer.from('\r\n127.0.0.1 ' + aliases + '\r\n::1 ' + aliases + '\r\n')]));
+    await flush();
+    for (const domain of domains) {
+      assert.equal((await lookup(domain,{family:4})).address,'127.0.0.1');
+      assert.equal((await lookup(domain,{family:6})).address,'::1');
+    }
+    await test();
+    completed = true;
+  } finally {
+    try {
+      await writeFile(hosts,original);
+      await flush();
+    } catch (error) {
+      if (completed) throw error;
+      console.error('AMBER DNS cleanup failed on the disposable runner.');
+    }
+  }
+}
+
+async function directSetup(live) {
+  for (const key of ['AMBER_CURSEFORGE_API_KEY','AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL',
+    'AMBER_CURSEFORGE_APPROVED_API_BASE','AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID']) {
+    assert.ok(!Object.hasOwn(process.env,key),'The installed-app acceptance must receive no credential or relay override');
+  }
+  if (live) {
+    const git = async (...args) => (await run('git',args,{env:allowedEnvironment(),windowsHide:true,timeout:10000})).stdout.trim();
+    const sha = assertReviewedDirectRelease(process.env,await git('rev-parse','HEAD'),Boolean(await git('status','--porcelain')));
+    assert.equal(sha,process.env.AMBER_TASK_HEAD);
+  }
+  const temp = await mkdtemp(join(await realpath(process.env.RUNNER_TEMP),'cf-'));
+  const {stdout} = await run('pwsh',['-NoProfile','-Command',"[Environment]::GetFolderPath('ApplicationData')"],
+    {env:allowedEnvironment(),windowsHide:true,timeout:10000});
+  const appData = await realpath(stdout.trim());
+  const payload = live ? undefined : Buffer.from(createRequire(import.meta.url)('../desktop/vendor/fflate.cjs').zipSync({
+    'META-INF/neoforge.mods.toml': Buffer.from('modLoader="javafml"\nloaderVersion="[1,)"\nlicense="CC0-1.0"\n[[mods]]\nmodId="amber_qa_direct_fixture"\nversion="1.0"\n')
+  }));
+  const sample = live ? {title:'AppleSkin',versionTitle:filename,filename,projectId:'cf-248787',versionId:'cf-248787-7854442',
+    bytes:75804,sha1,sha256} : {title:'AMBER Hosted Direct Fixture',versionTitle:'Fixture 1.0 for NeoForge',
+    projectId:'cf-123',versionId:'cf-123-456',filename:'hosted-direct-fixture.jar',
+    bytes:payload.length,sha1:digest('sha1',payload),sha256:digest('sha256',payload)};
+
+  await withAmberServiceBlocked(async () => {
+    for (const product of ['AMBER','AmberE']) {
+      phase = product + ' silent NSIS Setup and provenance';
+      const executable = await install(temp,product,live?'public':'local');
+      phase = product + ' verify direct-only packaged inputs';
+      let fixtureEnvironment;
+      if (live) {
+        const desktop = join(dirname(executable),'resources','app','desktop');
+        await assert.rejects(access(join(desktop,'curseforge-approved-backend.json')),{code:'ENOENT'});
+        await assert.rejects(access(join(desktop,'qa-curseforge-direct-fixture180.mjs')),{code:'ENOENT'});
+        assert.ok((await lstat(join(desktop,'curseforge-public-client.json'))).isFile());
+      } else {
+        const desktop = await scanDefaultInstallation(executable);
+        console.log(product + ' CLEAN_NSIS_INSTALL_AND_NO_FAKE_CREDENTIAL_OK ' + process.env.AMBER_TASK_HEAD);
+        fixtureEnvironment = await prepareDirectFixture(desktop,product,sample,payload);
+      }
+      await verifyDirectInstall(temp,appData,product,executable,sample,fixtureEnvironment);
+    }
+  });
+  if (live) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY,
+      'AMBER and AmberE native Windows Setup: AppleSkin 248787 / 7854442, NeoForge 1.21.1, ' +
+      '75804 bytes, SHA-1 ' + sha1 + ', SHA-256 ' + sha256 +
+      '. Verified install and enabled after restart with AMBER service domains blocked.\n');
   }
 }
 
@@ -395,7 +482,11 @@ async function main() {
   assert.equal(process.env.AMBER_TEST_RUNNER,'github-hosted');
   assert.equal(process.platform,'win32');
   assert.match(process.env.AMBER_TASK_HEAD ?? '',/^[a-f\d]{40}$/);
-  if (process.argv.includes('--direct-fixture')) return directSetupFixture();
+  if (process.argv.includes('--protected-direct')) return directSetup(true);
+  if (process.argv.includes('--direct-fixture')) {
+    assert.equal(process.env.GITHUB_EVENT_NAME,'pull_request');
+    return directSetup(false);
+  }
   const recentOnly = process.argv.includes('--recent-sample');
   const temp = await mkdtemp(join(await realpath(process.env.RUNNER_TEMP),'amber-mcim-install-'));
   const hosts = join(process.env.SystemRoot,'System32','drivers','etc','hosts');
@@ -482,7 +573,7 @@ try {
   reportFailure(error);
   process.exitCode = 1;
 } finally {
-  if (process.argv.includes('--direct-fixture')) {
+  if (process.argv.includes('--direct-fixture') || process.argv.includes('--protected-direct')) {
     // The hosted Playwright driver may hold open pipes after Electron exits.
     await Promise.all([process.stdout,process.stderr].map(stream=>new Promise(resolve=>stream.write('',resolve))));
     process.exit(process.exitCode || 0);

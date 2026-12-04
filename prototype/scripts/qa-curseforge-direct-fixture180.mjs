@@ -12,7 +12,7 @@ const payloadPath = '/files/100/456/hosted-direct-fixture.jar';
 const {product, sample, base64} = JSON.parse(process.env.AMBER_QA_DIRECT_DATA ?? '{}');
 const userAgent = (product === 'AMBER' ? 'ayr1k/amber-launcher' : 'ayr1k/AmberE') + '/1.8.0 ';
 const unapproved = 'https://unapproved-host.invalid';
-if (!process.argv.includes('--qa-ui') || !['AMBER','AmberE'].includes(product) ||
+if (!process.argv.includes('--amber-qa-direct-fixture') || !['AMBER','AmberE'].includes(product) ||
     Object.hasOwn(process.env,'AMBER_CURSEFORGE_API_KEY') ||
     Object.hasOwn(process.env,'AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL')) {
   throw new Error('Hosted fixture requires an isolated credential-free process environment');
