@@ -1,5 +1,5 @@
-import {curseHeaders141} from './curseforge-key141.mjs';
-import {approvedCurseForgeMetadataURL,approvedCurseForgeTransferURL} from './curseforge-approved180.mjs';
+import {fetchDirectCurseForge} from './curseforge-direct180.mjs';
+import {approvedCurseForgeMetadataURL,approvedCurseForgeTransferURL,curseForgeUpstream} from './curseforge-approved180.mjs';
 import {withFileLock,withTransferBudget,transferStatus144} from './task-queue132.mjs';
 import {segmentRanges,segmentedDownload,clearSegments,segmentPaths} from './download-segments148.mjs';
 // SPDX-License-Identifier: MPL-2.0
@@ -47,17 +47,19 @@ export async function officialFetch(url,{signal,fetcher=fetch,headers={},sameOri
  const origin=new URL(next).origin;
  const initialPlatform=publicFile&&filePlatform(next);
  const authorizedCurseForge=initialPlatform==='curseforge'&&next===authorizedEdgeURL&&Boolean(curseForgeFileURL(next));
+ if(authorizedCurseForge||origin===curseForgeUpstream&&!publicFile){
+  const {response,host}=await fetchDirectCurseForge(new URL(next),{signal,fetcher,headers,onHop,file:authorizedCurseForge,
+   userAgent:`${REPOSITORY_NAME}/${VERSION} (${REPOSITORY_URL})`});
+  responseOrigins.set(response,host);
+  return response;
+ }
  for(let hop=0;hop<6;hop++){
   const u=new URL(next), same=u.origin===origin;
-  if(filePlatform(next)==='curseforge'&&(!authorizedCurseForge||!curseForgeFileURL(next))){
+  if(filePlatform(next)==='curseforge'){
    throw Object.assign(Error('CurseForge file address lacks an official authorization / CurseForge 下载地址缺少官方授权'),{code:'CURSEFORGE_DISTRIBUTION',status:403});
   }
   const outbound=new Headers({'User-Agent':`${REPOSITORY_NAME}/${VERSION} (${REPOSITORY_URL})`});
   for(const [key,value] of new Headers(headers))if(transferHeaders.has(key)||same&&!publicFile&&key!=='x-api-key')outbound.set(key,value);
-  const authorizedEdgeFile=hop===0&&authorizedCurseForge;
-  if(same&&!publicFile||authorizedEdgeFile){
-   for(const [key,value] of Object.entries(await curseHeaders141(next,{authorizedEdgeFile})))outbound.set(key,value);
-  }
   // Fetch doubles and the network router receive a plain header object.
   const values=Object.fromEntries(outbound);
   if(values.range){values.Range=values.range;delete values.range;}
@@ -158,13 +160,13 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
    if(!selected)throw Object.assign(Error('CurseForge file address could not be verified. Preview it again or open the project page. / 无法验证 CurseForge 文件地址，请重新预览或打开项目页。'),{code:'CURSEFORGE_DISTRIBUTION',status:403});
    await network?.gate(signal);
    const timeout=AbortSignal.timeout(9500), authorizationSignal=signal?AbortSignal.any([signal,timeout]):timeout;
+   approvedTransfer=mcim?null:approvedCurseForgeTransferURL(file.versionId);
    authorizedEdgeURL=mcim?await file[mcimCdnApproval180](file,authorizationSignal):
-     await authorizedCurseForgeURL(file,{fetcher,request:officialFetch,signal:authorizationSignal});
+     await authorizedCurseForgeURL(file,{fetcher,request:officialFetch,signal:authorizationSignal,direct:!approvedTransfer});
    if(authorizedEdgeURL!==selected){
     if(!allowFallback)throw Error('CurseForge changed the selected file address. Preview the file again. / CurseForge 已更新文件地址，请重新预览。');
     replacePartial=true;meter?.fallback(new URL(original).hostname,new URL(authorizedEdgeURL).hostname);
    }
-   approvedTransfer=mcim?null:approvedCurseForgeTransferURL(file.versionId);
    first=approvedTransfer||authorizedEdgeURL;
   }
   if(await verified(file))return complete({cached:true},{bytes:file.size||0,phase:'cached'});
@@ -281,7 +283,7 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
           const timeout=AbortSignal.timeout(5500);
           const refreshSignal=signal?AbortSignal.any([signal,timeout]):timeout;
           if(curseForgeAsset){
-           next=await authorizedCurseForgeURL({...file,url:current},{fetcher,request:officialFetch,signal:refreshSignal,refresh:true});
+           next=await authorizedCurseForgeURL({...file,url:current},{fetcher,request:officialFetch,signal:refreshSignal,refresh:true,direct:true});
            authorizedEdgeURL=next;
           }else next=await refreshModrinthAddress(file,fetcher,refreshSignal);
           if(next&&visited.has(next))next=null;

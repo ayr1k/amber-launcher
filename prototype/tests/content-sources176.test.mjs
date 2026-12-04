@@ -17,6 +17,7 @@ const hash = createHash('sha1').update(body).digest('hex');
 const temporary = file => file.path + '.amber-' + file.hash + '.part';
 const testKey = 'test-only-curseforge-key';
 const exactEdge = 'https://edge.forgecdn.net/files/8689/629/superb-warfare.jar';
+const alternateEdge = 'https://edge.forgecdn.net/files/8689/629/superb-warfare-renamed.jar';
 const exactMedia = 'https://mediafilez.forgecdn.net/files/8689/629/superb-warfare.jar';
 
 async function fixture(t) {
@@ -113,7 +114,7 @@ test('CurseForge without configuration does not contact the API, while category 
   assert.equal(calls.length, before);
 });
 
-test('redirects strip credentials and public CDN requests never acquire a key', async t => {
+test('direct metadata refuses redirects and ignores caller credentials', async t => {
   const previous = process.env.AMBER_CURSEFORGE_API_KEY;
   t.after(() => previous === undefined ? delete process.env.AMBER_CURSEFORGE_API_KEY : process.env.AMBER_CURSEFORGE_API_KEY = previous);
   process.env.AMBER_CURSEFORGE_API_KEY = testKey;
@@ -122,11 +123,11 @@ test('redirects strip credentials and public CDN requests never acquire a key', 
     calls.push([url, new Headers(options.headers), options.credentials]);
     return calls.length === 1 ? new Response(null, {status: 302, headers: {location: 'https://github.com/example/file.jar'}}) : new Response(body);
   };
-  const r = await officialFetch('https://api.curseforge.com/v1/test', {fetcher, headers: {Cookie: 'secret', Authorization: 'custom'}});
-  await r.body.cancel();
+  await assert.rejects(officialFetch('https://api.curseforge.com/v1/mods/1218165', {fetcher, headers: {Cookie: 'fixture-cookie', Authorization: 'fixture-auth'}}), {status:403});
+  assert.equal(calls.length, 1);
   assert.equal(calls[0][1].get('x-api-key'), testKey);
-  assert.equal(calls[1][2], 'omit');
-  for (const header of ['x-api-key', 'authorization', 'cookie']) assert.equal(calls[1][1].get(header), null);
+  assert.equal(calls[0][2], 'omit');
+  for (const header of ['authorization', 'cookie']) assert.equal(calls[0][1].get(header), null);
 });
 
 test('a URL from an unrelated platform cannot redirect into the CurseForge CDN', async t => {
@@ -150,13 +151,13 @@ test('CurseForge refreshes one exact file address on a CDN 404 only in automatic
   const network = new DownloadNetwork(root, {fetcher: async (url, options) => {
     const headers = new Headers(options.headers);
     seen.push(url);
-    if (url === exactMedia) {assert.equal(headers.get('x-api-key'), null); return new Response(body);}
+    if (url === alternateEdge) {assert.equal(headers.get('x-api-key'), testKey); return new Response(body);}
     assert.equal(headers.get('x-api-key'), testKey);
     if (url === exactEdge) return new Response(null, {status: 404});
-    if (url.endsWith('/download-url')) return Response.json({data: exactMedia});
+    if (url.endsWith('/download-url')) return Response.json({data: alternateEdge});
     if (url.endsWith('/1218165')) return Response.json({data: {id: 1218165, allowModDistribution: true}});
     assert.match(url, /api\.curseforge\.com\/v1\/mods\/1218165\/files\/8689629$/);
-    return Response.json({data: {id: 8689629, modId: 1218165, downloadUrl: exactEdge,
+    return Response.json({data: {id: 8689629, modId: 1218165, isAvailable: true, downloadUrl: exactEdge,
       hashes: [{algo: 1, value: hash}], fileLength: body.length}});
   }});
   network.configure({contentMode: 'official'});
@@ -168,7 +169,7 @@ test('CurseForge refreshes one exact file address on a CDN 404 only in automatic
   await download(file, {root, fetcher: network.request});
   assert.deepEqual(seen.map(url => url.replace('https://api.curseforge.com/v1/', '')), [
     'mods/1218165', 'mods/1218165/files/8689629', exactEdge,
-    'mods/1218165', 'mods/1218165/files/8689629', 'mods/1218165/files/8689629/download-url', exactMedia
+    'mods/1218165', 'mods/1218165/files/8689629', 'mods/1218165/files/8689629/download-url', alternateEdge
   ]);
   assert.deepEqual(await readFile(file.path), body);
 });
@@ -199,10 +200,10 @@ test('a pre-download CurseForge address change discards only the partial in auto
   let transfers = 0;
   const network = new DownloadNetwork(root, {fetcher: async (url, options) => {
     if (url.endsWith('/1218165')) return Response.json({data: {id: 1218165, allowModDistribution: true}});
-    if (url.endsWith('/8689629')) return Response.json({data: {id: 8689629, modId: 1218165, downloadUrl: exactMedia,
+    if (url.endsWith('/8689629')) return Response.json({data: {id: 8689629, modId: 1218165, isAvailable: true, downloadUrl: alternateEdge,
       hashes: [{algo: 1, value: hash}], fileLength: body.length}});
     transfers++;
-    assert.equal(url, exactMedia);
+    assert.equal(url, alternateEdge);
     assert.equal(new Headers(options.headers).get('range'), null);
     return new Response(body);
   }});
@@ -255,7 +256,7 @@ test('CurseForge first-party file protocol uses the exact authorized Edge URL an
     for (const header of ['cookie', 'authorization']) assert.equal(headers.get(header), null);
     if (requested.hostname === 'api.curseforge.com') {
       if (requested.pathname.endsWith('/1218165')) return Response.json({data: {id: 1218165, allowModDistribution: true}});
-      return Response.json({data: {id: 8689629, modId: 1218165, downloadUrl: exactEdge,
+      return Response.json({data: {id: 8689629, modId: 1218165, isAvailable: true, downloadUrl: exactEdge,
         hashes: [{algo: 1, value: hash}], fileLength: body.length}});
     }
     if (url === exactEdge) {
@@ -289,7 +290,7 @@ test('CurseForge rejects restricted projects, withdrawn files and tampered ident
       assert.equal(new Headers(options.headers).get('x-api-key'), testKey);
       if (url.endsWith('/1218165')) return Response.json({data: {id: 1218165, allowModDistribution: scenario !== 'restricted'}});
       return Response.json({data: {id: scenario === 'wrong-file' ? 8689630 : 8689629, modId: 1218165,
-        downloadUrl: scenario === 'withdrawn' ? null : scenario === 'unsafe-url' ? exactEdge + '?api-key=reflected' : exactEdge,
+        isAvailable: scenario !== 'withdrawn', downloadUrl: scenario === 'withdrawn' ? null : scenario === 'unsafe-url' ? exactEdge + '?api-key=reflected' : exactEdge,
         hashes: [{algo: 1, value: scenario === 'wrong-hash' ? '0'.repeat(40) : hash}], fileLength: body.length}});
     };
     await assert.rejects(download({...file, url: exactEdge, urls: [exactEdge, 'https://cdn.modrinth.com/other']}, {root, fetcher}),
@@ -312,7 +313,7 @@ test('CurseForge identity survives file-cache reuse and transfer deduplication',
     if (url.endsWith('/1218165')) return Response.json({data: {id: 1218165, allowModDistribution: false}});
     if (url.endsWith('/1218166')) return Response.json({data: {id: 1218166, allowModDistribution: true}});
     assert.ok(url.endsWith('/1218166/files/8689629'));
-    return Response.json({data: {id: 8689629, modId: 1218166, downloadUrl: exactEdge,
+    return Response.json({data: {id: 8689629, modId: 1218166, isAvailable: true, downloadUrl: exactEdge,
       hashes: [{algo: 1, value: hash}], fileLength: body.length}});
   };
   await assert.rejects(downloadPool([file, {...file, versionId: 'cf-1218166-8689629'}], {root, fetcher, threads: 1}),
@@ -331,7 +332,7 @@ test('CurseForge room transfers require the signed SHA-256 and the official SHA-
   const fetcher = async url => {
     if (url.endsWith('/1218165')) return Response.json({data: {id: 1218165, allowModDistribution: true}});
     if (url === exactEdge) return new Response(body);
-    return Response.json({data: {id: 8689629, modId: 1218165, downloadUrl: exactEdge,
+    return Response.json({data: {id: 8689629, modId: 1218165, isAvailable: true, downloadUrl: exactEdge,
       hashes: [{algo: 1, value: hash}], fileLength: body.length}});
   };
   const target = {...file, hash: hash256, algorithm: 'sha256', curseForgeSha1: hash};
@@ -350,7 +351,7 @@ test('CurseForge direct Edge authentication sends no invented credentials when t
   await assert.rejects(download({...file, url: exactEdge}, {root, fetcher: () => assert.fail('unexpected request')}), {code: 'CONTENT_CONFIGURATION'});
 });
 
-test('an exact CurseForge preview supplies a temporary approval, without saving the approval in the receipt', async t => {
+test('direct CurseForge revalidates a preview and a restored receipt before downloading', async t => {
   const {root, file} = await fixture(t);
   const previous = process.env.AMBER_CURSEFORGE_API_KEY;
   t.after(() => previous === undefined ? delete process.env.AMBER_CURSEFORGE_API_KEY : process.env.AMBER_CURSEFORGE_API_KEY = previous);
@@ -361,18 +362,18 @@ test('an exact CurseForge preview supplies a temporary approval, without saving 
     if (url === exactEdge) { fileCalls++; return new Response(body); }
     apiCalls++;
     if (url.endsWith('/1218165')) return Response.json({data: {id: 1218165, allowModDistribution: true}});
-    return Response.json({data: {id: 8689629, modId: 1218165, downloadUrl: exactEdge, hashes: [{algo: 1, value: hash}], fileLength: body.length}});
+    return Response.json({data: {id: 8689629, modId: 1218165, isAvailable: true, downloadUrl: exactEdge, hashes: [{algo: 1, value: hash}], fileLength: body.length}});
   };
   const provider = new CurseForge141({fetcher});
   const project = await provider.project('cf-1218165');
   const version = await provider.version(file.versionId);
   const selected = {...file, url: exactEdge, ...carryCurseForgeApproval(version.files[0], project)};
   await download(selected, {root, fetcher});
-  assert.equal(apiCalls, 2);
+  assert.equal(apiCalls, 4);
   assert.equal(fileCalls, 1);
   const restored = {...JSON.parse(JSON.stringify(selected)),path: join(root, 'retry.jar')};
   await download(restored, {root, fetcher});
-  assert.equal(apiCalls, 4);
+  assert.equal(apiCalls, 6);
   assert.equal(fileCalls, 2);
 });
 
