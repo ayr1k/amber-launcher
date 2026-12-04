@@ -322,7 +322,7 @@ async function assertDirectFixtureBoundary(app, product, scenario) {
 }
 
 async function directSetupFixture() {
-  const temp = await mkdtemp(join(await realpath(process.env.RUNNER_TEMP),'amber-direct-install-'));
+  const temp = await mkdtemp(join(await realpath(process.env.RUNNER_TEMP),'cf-'));
   const payload = Buffer.from(createRequire(import.meta.url)('../desktop/vendor/fflate.cjs').zipSync({
     'META-INF/neoforge.mods.toml': Buffer.from('modLoader="javafml"\nloaderVersion="[1,)"\nlicense="CC0-1.0"\n[[mods]]\nmodId="amber_qa_direct_fixture"\nversion="1.0"\n')
   }));
@@ -333,6 +333,7 @@ async function directSetupFixture() {
     row.projectId===sample.projectId && row.versionId===sample.versionId;
   const fixtureName = 'qa-curseforge-direct-fixture180.mjs';
   const path = '/files/100/456/'+sample.filename;
+  let negativeFailures = 0;
   for (const product of ['AMBER','AmberE']) {
     const fixtureEnvironment = denyRedirect => ({
       AMBER_QA_DIRECT_DATA:JSON.stringify({product,sample,base64:payload.toString('base64'),denyRedirect})
@@ -354,7 +355,7 @@ async function directSetupFixture() {
       'export const curseForgePublicClientApprovals = globalThis.amberDirectFixtureApprovals;\n');
 
     let committedId;
-    await useProfile(temp,product,executable,'offline-direct',async ({app,page,id,directory}) => {
+    await useProfile(temp,product,executable,'allow',async ({app,page,id,directory}) => {
       phase = product + ' search, select compatible file and install in the content UI';
       await openDirectFixture(page,sample);
       phase = product + ' verify official transport, installation transaction and SHA-1';
@@ -371,7 +372,7 @@ async function directSetupFixture() {
       }));
     },fixtureEnvironment(false));
 
-    await useProfile(temp,product,executable,'offline-direct',async ({page,id,directory}) => {
+    await useProfile(temp,product,executable,'allow',async ({page,id,directory}) => {
       phase = product + ' installed content after restarting the launcher';
       await page.locator('.store-tabs').getByRole('button',{name:/Installed content|已安装内容/i}).click();
       await page.getByText(sample.title,{exact:true}).first().waitFor();
@@ -381,23 +382,39 @@ async function directSetupFixture() {
       console.log(product + ' OFFLINE_BUNDLED_DIRECT_RESTART_PERSISTENCE_OK');
     },fixtureEnvironment(false),committedId);
 
-    await useProfile(temp,product,executable,'offline-denied-redirect',async ({app,page,id,directory}) => {
-      phase = product + ' unapproved CDN redirect from the content UI';
-      await openDirectFixture(page,sample);
-      await page.waitForFunction(async id=>{
-        const status=await window.amberDesktop.status(id);
-        return status.jobs.some(job=>job.kind==='content'&&job.instanceId===id&&job.state==='failed');
-      },id);
-      phase = product + ' verify refused redirect transport and credential scope';
-      assert.deepEqual(await assertDirectFixtureBoundary(app,product,'denied'),[['edge.forgecdn.net',path]]);
-      phase = product + ' verify refused redirect left no installed file or manifest entry';
-      await assert.rejects(access(join(directory,'mods',sample.filename)),{code:'ENOENT'});
-      assert.equal((await page.evaluate(id=>window.amberDesktop.contentList(id),id)).some(selected),false);
-      console.log(product + ' OFFLINE_BUNDLED_DIRECT_UNAPPROVED_REDIRECT_BLOCKED');
-    },fixtureEnvironment(true));
+    try {
+      await useProfile(temp,product,executable,'deny',async ({app,page,id,directory}) => {
+        phase = product + ' unapproved CDN redirect from the content UI';
+        await openDirectFixture(page,sample);
+        await page.waitForFunction(async id=>{
+          const status=await window.amberDesktop.status(id);
+          return status.jobs.some(job=>job.kind==='content'&&job.instanceId===id&&job.state==='failed');
+        },id);
+        const job = await page.evaluate(async id=>(await window.amberDesktop.status(id)).jobs
+          .find(job=>job.kind==='content'&&job.instanceId===id&&job.state==='failed'),id);
+        const codes = ['ENAMETOOLONG','EACCES','ENOENT','EPERM','EBUSY','EXDEV'];
+        const category = codes.find(code=>job.error?.includes(code)) ||
+          (/HTTP 403/.test(job.error) ? 'download-403' : 'other');
+        console.log(product + ' DIRECT_FIXTURE_FAILED_TASK ' + JSON.stringify({
+          category,total:job.total,completed:job.completed,transferred:job.transferred
+        }));
+        phase = product + ' verify refused redirect transport and credential scope';
+        const requests = await assertDirectFixtureBoundary(app,product,'denied');
+        assert.deepEqual(requests,[['edge.forgecdn.net',path]]);
+        phase = product + ' verify refused redirect left no installed file or manifest entry';
+        await assert.rejects(access(join(directory,'mods',sample.filename)),{code:'ENOENT'});
+        assert.equal((await page.evaluate(id=>window.amberDesktop.contentList(id),id)).some(selected),false);
+        console.log(product + ' OFFLINE_BUNDLED_DIRECT_UNAPPROVED_REDIRECT_BLOCKED');
+      },fixtureEnvironment(true));
+    } catch (error) {
+      reportFailure(error);
+      negativeFailures++;
+    }
 
     await assert.rejects(access(join(desktop,'curseforge-public-client.json')),{code:'ENOENT'});
   }
+  phase = 'both editions completed their offline credential-boundary checks';
+  assert.equal(negativeFailures,0);
 }
 
 async function main() {
