@@ -81,32 +81,34 @@ async function install(temp, product) {
   return join(target, product + '.exe');
 }
 
-async function useProfile(temp, product, executablePath, label, test, fixtureEnvironment = {}) {
+async function useProfile(temp, product, executablePath, label, test, fixtureEnvironment = {}, reopenId) {
   const profile = join(temp, product, label);
   const library = join(profile, 'library');
-  const id = randomUUID(), directory = join(library, 'instances', id);
-  await mkdir(join(directory,'mods'), {recursive:true});
-  await mkdir(join(profile,'local'));
-  const metadata = JSON.stringify({id:'1.21.1',javaVersion:{majorVersion:21}});
-  await writeFile(join(directory,'version.json'), metadata);
-  await writeFile(join(directory,'instance.json'), JSON.stringify({schema:1,id,game:'1.21.1',loader:'neoforge',
-    name:'QA 1.21.1 NeoForge',status:'installed',icon:'grass',metadataSha1:digest('sha1',metadata),
-    createdAt:new Date().toISOString()}));
-  await writeFile(join(profile,'storage.json'), JSON.stringify({schema:1,path:library,onboarded:true}));
+  const id = reopenId ?? randomUUID(), directory = join(library, 'instances', id);
+  if (!reopenId) {
+    await mkdir(join(directory,'mods'), {recursive:true});
+    await mkdir(join(profile,'local'));
+    const metadata = JSON.stringify({id:'1.21.1',javaVersion:{majorVersion:21}});
+    await writeFile(join(directory,'version.json'), metadata);
+    await writeFile(join(directory,'instance.json'), JSON.stringify({schema:1,id,game:'1.21.1',loader:'neoforge',
+      name:'QA 1.21.1 NeoForge',status:'installed',icon:'grass',metadataSha1:digest('sha1',metadata),
+      createdAt:new Date().toISOString()}));
+    await writeFile(join(profile,'storage.json'), JSON.stringify({schema:1,path:library,onboarded:true}));
+  }
   const env = {...allowedEnvironment(),AMBER_SMOKE_ROOT:profile,LOCALAPPDATA:join(profile,'local'),...fixtureEnvironment};
-  const fakeKey = fixtureEnvironment.AMBER_QA_DIRECT_FAKE_KEY;
-  const hostRules = fakeKey?'MAP * ~NOTFOUND, EXCLUDE localhost':'MAP *.ayuki-ayr1k.com ~NOTFOUND, MAP ayuki-ayr1k.com ~NOTFOUND';
+  const offlineFixture = Boolean(fixtureEnvironment.AMBER_QA_DIRECT_DATA);
+  const hostRules = offlineFixture?'MAP * ~NOTFOUND, EXCLUDE localhost':'MAP *.ayuki-ayr1k.com ~NOTFOUND, MAP ayuki-ayr1k.com ~NOTFOUND';
   phase = product + ' ' + label + ' packaged launch';
   const app = await _electron.launch({executablePath, env, chromiumSandbox:true, timeout:30000,
     args:['--qa-ui','--host-resolver-rules='+hostRules]});
   const child = app.process();
   let leaked = false;
-  if (fakeKey) for (const stream of [child.stdout,child.stderr]) {
+  if (offlineFixture) for (const stream of [child.stdout,child.stderr]) {
     let tail = '';
     stream?.on('data',chunk => {
       const value = tail + chunk.toString('utf8');
-      leaked ||= value.includes(fakeKey);
-      tail = value.slice(1-fakeKey.length);
+      leaked ||= /AMBER_QA_FAKE_[a-f0-9-]{36}/i.test(value);
+      tail = value.slice(-60);
     });
   }
   try {
@@ -257,20 +259,52 @@ async function localImport({app,page,id,directory}, source, product) {
   console.log(product + '/1.8.0 NATIVE_LOCAL_IMPORT_OK ' + sha256);
 }
 
-async function scanDefaultInstallation(executablePath, fakeKey) {
+async function scanDefaultInstallation(executablePath) {
   const desktop = join(dirname(executablePath),'resources','app','desktop');
   const app = dirname(desktop);
-  await assert.rejects(access(join(desktop,'curseforge-approved-backend.json')),{code:'ENOENT'});
-  await assert.rejects(access(join(desktop,'qa-curseforge-direct-fixture180.mjs')),{code:'ENOENT'});
-  assert.ok((await readFile(join(desktop,'curseforge-direct180.mjs'))).equals(
-    await readFile(join(process.cwd(),'desktop','curseforge-direct180.mjs'))));
+  for (const name of ['curseforge-approved-backend.json','curseforge-public-client.json','qa-curseforge-direct-fixture180.mjs']) {
+    await assert.rejects(access(join(desktop,name)),{code:'ENOENT'});
+  }
+  for (const name of ['curseforge-direct180.mjs','curseforge-public-client180.mjs','curseforge-public-client-approvals180.mjs']) {
+    assert.ok((await readFile(join(desktop,name))).equals(await readFile(join(process.cwd(),'desktop',name))));
+  }
+  assert.match(await readFile(join(desktop,'curseforge-public-client-mode180.mjs'),'utf8'),
+    /^export const publicCurseForgeClientApprovalId = null;\s*$/);
   for (const entry of await readdir(app,{recursive:true,withFileTypes:true})) {
     if (!entry.isFile()) continue;
     const bytes = await readFile(join(entry.parentPath,entry.name));
-    assert.ok(!bytes.includes(fakeKey) && !bytes.includes('AMBER_QA_FAKE_') &&
-      !bytes.includes('fake-direct-transport-test-only'),'QA credential found in pristine installer payload');
+    assert.ok(!bytes.includes('AMBER_QA_FAKE_') && !bytes.includes('fake-direct-transport-test-only') &&
+      !bytes.includes('synthetic-public-client-QA-credential-only'),'QA credential found in pristine installer payload');
   }
   return desktop;
+}
+
+async function openDirectFixture(page,sample) {
+  await page.locator('.store-search input').fill(sample.title);
+  await page.getByRole('combobox',{name:/^Content platform/}).click();
+  await page.getByRole('option',{name:'CurseForge',exact:true}).click();
+  const hit = page.locator('.store-results article').filter({has:page.getByRole('heading',{name:sample.title,exact:true})});
+  await hit.locator('button.secondary').click();
+  await page.locator('.project-detail').getByRole('heading',{name:sample.title,exact:false}).waitFor();
+  const picker = page.locator('.project-detail .native-section .select-trigger');
+  if (!(await picker.innerText()).includes(sample.versionTitle)) {
+    await picker.click();
+    await page.locator('.project-detail .select-popup:popover-open [role=option]').filter({hasText:sample.versionTitle}).click();
+  }
+  assert.ok((await picker.innerText()).includes(sample.versionTitle));
+  await page.getByRole('button',{name:'Install selected content and dependencies',exact:true}).click();
+}
+
+async function assertDirectFixtureBoundary(app) {
+  const evidence = await app.evaluate(() => globalThis.amberDirectFixtureEvidence());
+  assert.equal(evidence.invalidRequests,0);
+  assert.equal(evidence.amberRequests,0);
+  assert.equal(evidence.unapprovedRedirectRequests,0);
+  assert.equal(evidence.unauthorizedCredentialRequests,0);
+  assert.ok(evidence.verifiedReceiptReads>0,'Installed credential loader did not use the in-memory receipt');
+  assert.ok(evidence.requests.some(([host,path])=>host==='api.curseforge.com' && path==='/v1/mods/search'));
+  assert.ok(evidence.requests.some(([host,path])=>host==='api.curseforge.com' && path==='/v1/mods/123/files/456'));
+  return evidence.requests.filter(([host])=>host!=='api.curseforge.com');
 }
 
 async function directSetupFixture() {
@@ -281,62 +315,74 @@ async function directSetupFixture() {
   const sample = {title:'AMBER Hosted Direct Fixture',versionTitle:'Fixture 1.0 for NeoForge',
     projectId:'cf-123',versionId:'cf-123-456',filename:'hosted-direct-fixture.jar',
     bytes:payload.length,sha1:digest('sha1',payload)};
+  const selected = row => row.enabled===true && row.relative==='mods/'+sample.filename &&
+    row.projectId===sample.projectId && row.versionId===sample.versionId;
   const fixtureName = 'qa-curseforge-direct-fixture180.mjs';
+  const path = '/files/100/456/'+sample.filename;
   for (const product of ['AMBER','AmberE']) {
-    const fakeKey = 'AMBER_QA_FAKE_' + randomUUID();
+    const fixtureEnvironment = denyRedirect => ({
+      AMBER_QA_DIRECT_DATA:JSON.stringify({product,sample,base64:payload.toString('base64'),denyRedirect})
+    });
     phase = product + ' silent NSIS Setup and provenance';
     const executable = await install(temp,product);
     phase = product + ' pristine payload scan';
-    const desktop = await scanDefaultInstallation(executable,fakeKey);
+    const desktop = await scanDefaultInstallation(executable);
     console.log(product + ' CLEAN_NSIS_INSTALL_AND_NO_FAKE_CREDENTIAL_OK ' + process.env.AMBER_TASK_HEAD);
-    // Inject only the transport fixture into the disposable installed copy. The executable,
-    // renderer, content service and built Setup used for the artifact remain untouched.
+    // These overrides live in the installed QA copy under RUNNER_TEMP. There is no
+    // credential file. The real application loader reads only a process-local receipt.
     const bootstrap = join(desktop,'bootstrap148.mjs');
     const pristine = await readFile(bootstrap);
     await copyFile(join(process.cwd(),'scripts',fixtureName),join(desktop,fixtureName));
     await writeFile(bootstrap,Buffer.concat([Buffer.from("import './" + fixtureName + "';\n"),pristine]));
+    await writeFile(join(desktop,'curseforge-public-client-mode180.mjs'),
+      "export const publicCurseForgeClientApprovalId = 'hosted-offline-qa';\n");
+    await writeFile(join(desktop,'curseforge-public-client-approvals180.mjs'),
+      'export const curseForgePublicClientApprovals = globalThis.amberDirectFixtureApprovals;\n');
+
+    let committedId;
     await useProfile(temp,product,executable,'offline-direct',async ({app,page,id,directory}) => {
       await app.evaluate(() => globalThis.amberDirectFixtureEvidence(true));
-      phase = product + ' select direct provider and exact file in the content UI';
-      await page.locator('.store-search input').fill(sample.title);
-      await page.getByRole('combobox',{name:/^Content platform/}).click();
-      await page.getByRole('option',{name:'CurseForge',exact:true}).click();
-      const hit = page.locator('.store-results article').filter({has:page.getByRole('heading',{name:sample.title,exact:true})});
-      await hit.locator('button.secondary').click();
-      await page.locator('.project-detail').getByRole('heading',{name:sample.title,exact:false}).waitFor();
-      const picker = page.locator('.project-detail .native-section .select-trigger');
-      if (!(await picker.innerText()).includes(sample.versionTitle)) {
-        await picker.click();
-        await page.locator('.project-detail .select-popup:popover-open [role=option]').filter({hasText:sample.versionTitle}).click();
-      }
-      assert.ok((await picker.innerText()).includes(sample.versionTitle));
-      phase = product + ' verify official transport, install transaction and SHA-1';
-      await page.getByRole('button',{name:'Install selected content and dependencies',exact:true}).click();
-      const installedPath = await waitForCommit(page,id,directory,'content',
-        row => row.enabled===true && row.relative==='mods/'+sample.filename &&
-          row.projectId===sample.projectId && row.versionId===sample.versionId,sample);
-      const evidence = await app.evaluate(() => globalThis.amberDirectFixtureEvidence());
-      assert.equal(evidence.invalidRequests,0);
-      assert.equal(evidence.amberRequests,0);
-      assert.ok(evidence.requests.some(([host,path])=>host==='api.curseforge.com' && path==='/v1/mods/search'));
-      assert.ok(evidence.requests.some(([host,path])=>host==='api.curseforge.com' && path==='/v1/mods/123/files/456'));
-      assert.deepEqual(evidence.requests.filter(([host])=>host!=='api.curseforge.com'),[
-        ['edge.forgecdn.net','/files/100/456/'+sample.filename],
-        ['mediafilez.forgecdn.net','/files/100/456/'+sample.filename],
-      ]);
+      phase = product + ' search, select compatible file and install in the content UI';
+      await openDirectFixture(page,sample);
+      phase = product + ' verify official transport, installation transaction and SHA-1';
+      const installedPath = await waitForCommit(page,id,directory,'content',selected,sample);
+      assert.deepEqual(await assertDirectFixtureBoundary(app),[['edge.forgecdn.net',path],['mediafilez.forgecdn.net',path]]);
       for (const name of ['content.json','content-task.json']) {
         const report = await readFile(join(directory,name),'utf8');
-        assert.ok(!report.includes(fakeKey),'QA credential leaked into a task report');
+        assert.ok(!/AMBER_QA_FAKE_[a-f0-9-]{36}/i.test(report),'QA credential leaked into a task report');
       }
-      console.log(product + ' OFFLINE_DIRECT_UI_COMMIT_OK ' + JSON.stringify({
+      committedId = id;
+      console.log(product + ' OFFLINE_BUNDLED_DIRECT_UI_COMMIT_OK ' + JSON.stringify({
         project:sample.projectId,file:sample.versionId,bytes:sample.bytes,sha1:sample.sha1,
-        sha256:digest('sha256',await readFile(installedPath)),serviceRequests:evidence.amberRequests
+        sha256:digest('sha256',await readFile(installedPath)),serviceRequests:0
       }));
-    }, {
-      AMBER_QA_DIRECT_FAKE_KEY:fakeKey,
-      AMBER_CURSEFORGE_API_KEY:fakeKey,
-      AMBER_QA_DIRECT_DATA:JSON.stringify({product,sample,base64:payload.toString('base64')})
-    });
+    },fixtureEnvironment(false));
+
+    await useProfile(temp,product,executable,'offline-direct',async ({page,id,directory}) => {
+      phase = product + ' installed content after restarting the launcher';
+      await page.locator('.store-tabs').getByRole('button',{name:/Installed content|已安装内容/i}).click();
+      await page.getByText(sample.title,{exact:true}).first().waitFor();
+      const rows = await page.evaluate(id=>window.amberDesktop.contentList(id),id);
+      assert.ok(rows.some(row=>selected(row)&&row.managed&&!row.missing));
+      assert.equal(digest('sha1',await readFile(join(directory,'mods',sample.filename))),sample.sha1);
+      console.log(product + ' OFFLINE_BUNDLED_DIRECT_RESTART_PERSISTENCE_OK');
+    },fixtureEnvironment(false),committedId);
+
+    await useProfile(temp,product,executable,'offline-denied-redirect',async ({app,page,id,directory}) => {
+      await app.evaluate(() => globalThis.amberDirectFixtureEvidence(true));
+      phase = product + ' unapproved CDN redirect from the content UI';
+      await openDirectFixture(page,sample);
+      await page.waitForFunction(async id=>{
+        const status=await window.amberDesktop.status(id);
+        return status.jobs.some(job=>job.kind==='content'&&job.instanceId===id&&job.state==='failed');
+      },id);
+      assert.deepEqual(await assertDirectFixtureBoundary(app),[['edge.forgecdn.net',path]]);
+      await assert.rejects(access(join(directory,'mods',sample.filename)),{code:'ENOENT'});
+      assert.equal((await page.evaluate(id=>window.amberDesktop.contentList(id),id)).some(selected),false);
+      console.log(product + ' OFFLINE_BUNDLED_DIRECT_UNAPPROVED_REDIRECT_BLOCKED');
+    },fixtureEnvironment(true));
+
+    await assert.rejects(access(join(desktop,'curseforge-public-client.json')),{code:'ENOENT'});
   }
 }
 

@@ -1,17 +1,45 @@
 // SPDX-License-Identifier: MPL-2.0
 // Loaded only by the hosted acceptance harness inside its disposable installation.
+import {createHash, randomUUID} from 'node:crypto';
+import fs from 'node:fs';
+import {syncBuiltinESMExports} from 'node:module';
 const api = 'https://api.curseforge.com';
 const edge = 'https://edge.forgecdn.net';
 const handoff = 'https://mediafilez.forgecdn.net';
 const projectPath = '/v1/mods/123';
 const filePath = projectPath + '/files/456';
 const payloadPath = '/files/100/456/hosted-direct-fixture.jar';
-const key = process.env.AMBER_QA_DIRECT_FAKE_KEY;
-const {product, sample, base64} = JSON.parse(process.env.AMBER_QA_DIRECT_DATA ?? '{}');
+const {product, sample, base64, denyRedirect} = JSON.parse(process.env.AMBER_QA_DIRECT_DATA ?? '{}');
 const userAgent = (product === 'AMBER' ? 'ayr1k/amber-launcher' : 'ayr1k/AmberE') + '/1.8.0 ';
-if (!/^AMBER_QA_FAKE_[a-f0-9-]{36}$/.test(key ?? '') || !['AMBER','AmberE'].includes(product)) {
-  throw new Error('Hosted fixture configuration missing');
+const unapproved = 'https://unapproved-host.invalid';
+if (!process.argv.includes('--qa-ui') || !['AMBER','AmberE'].includes(product) ||
+    Object.hasOwn(process.env,'AMBER_CURSEFORGE_API_KEY') ||
+    Object.hasOwn(process.env,'AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL')) {
+  throw new Error('Hosted fixture requires an isolated credential-free process environment');
 }
+
+// No credential is supplied through process.env or written into the installation.
+const key = 'AMBER_QA_FAKE_' + randomUUID();
+const approvalId = 'hosted-offline-qa';
+const receiptUrl = new URL('./curseforge-public-client.json',import.meta.url).href;
+const originalRead = fs.readFileSync;
+let verifiedReceiptReads = 0;
+globalThis.amberDirectFixtureApprovals = Object.freeze({
+  [approvalId]: Object.freeze({
+    scope:'amber-and-ambere-windows-public-api-and-edge',
+    issuerReference:'isolated hosted test',
+    credentialSha256:createHash('sha256').update(key).digest('hex')
+  })
+});
+fs.readFileSync = function(path,...options) {
+  if (path instanceof URL && path.href === receiptUrl) {
+    verifiedReceiptReads++;
+    return JSON.stringify({schema:1,approvalId,credential:key});
+  }
+  return originalRead.call(this,path,...options);
+};
+syncBuiltinESMExports();
+
 
 const project = {id:123, name:sample.title, summary:'Isolated Windows QA fixture', slug:'hosted-direct-fixture',
   isAvailable:true, allowModDistribution:true, gameId:432, classId:6, authors:[{name:'AMBER QA'}]};
@@ -22,24 +50,31 @@ const bytes = Buffer.from(base64,'base64');
 const requests = [];
 let invalidRequests = 0;
 let amberRequests = 0;
+let unapprovedRedirectRequests = 0;
+let unauthorizedCredentialRequests = 0;
 
 globalThis.amberDirectFixtureEvidence = (reset = false) => {
-  const evidence = {requests:[...requests], invalidRequests, amberRequests};
+  const evidence = {requests:[...requests], invalidRequests, amberRequests, verifiedReceiptReads, unapprovedRedirectRequests, unauthorizedCredentialRequests};
   if (reset) {
     requests.length = 0;
     invalidRequests = 0;
     amberRequests = 0;
+    verifiedReceiptReads = 0;
+    unapprovedRedirectRequests = 0;
+    unauthorizedCredentialRequests = 0;
   }
   return evidence;
 };
 globalThis.fetch = async (input, options) => {
   const url = new URL(String(input));
+  const headers = new Headers(options?.headers);
   if (![api,edge,handoff].includes(url.origin)) {
+    if (url.origin === unapproved) unapprovedRedirectRequests++;
+    if (headers.has('x-api-key') || headers.has('authorization') || headers.has('cookie') || url.href.includes(key)) unauthorizedCredentialRequests++;
     if (url.hostname === 'ayuki-ayr1k.com' || url.hostname.endsWith('.ayuki-ayr1k.com') ||
         url.pathname.startsWith('/api/curseforge/')) amberRequests++;
     throw new Error('Host blocked by the offline QA fixture');
   }
-  const headers = new Headers(options?.headers);
   if (options?.method!=='GET' || options.redirect!=='manual' || options.credentials!=='omit' ||
       options.referrerPolicy!=='no-referrer' || options.cache!=='no-store' ||
       headers.get('x-api-key')!==(url.origin===handoff?null:key) ||
@@ -61,7 +96,7 @@ globalThis.fetch = async (input, options) => {
     if (url.pathname===filePath) return Response.json({data:file});
   }
   if (url.pathname===payloadPath) {
-    if (url.origin===edge) return new Response(null,{status:302,headers:{location:handoff+payloadPath}});
+    if (url.origin===edge) return new Response(null,{status:302,headers:{location:(denyRedirect?unapproved:handoff)+payloadPath}});
     if (url.origin===handoff) return new Response(bytes);
   }
   invalidRequests++;
