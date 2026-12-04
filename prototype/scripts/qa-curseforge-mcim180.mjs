@@ -377,8 +377,9 @@ async function verifyDirectInstall(temp,appData,product,executable,sample,fixtur
   },fixtureEnvironment,undefined,appData);
 
   await useProfile(temp,product,executable,'direct',async ({page,id,directory}) => {
-    phase = product + ' installed content after restarting the launcher';
-    await page.locator('.store-tabs').getByRole('button',{name:'Installed content',exact:true}).click();
+    phase = product + ' open installed content after restarting the launcher';
+    await page.locator('.store-tabs').getByRole('button',{name:/^Installed content$|^\u5df2\u5b89\u88c5\u5185\u5bb9$/i}).click();
+    phase = product + ' verify visible installed entry and bytes after restart';
     await page.getByText(sample.title,{exact:true}).first().waitFor();
     const rows = await page.evaluate(id=>window.amberDesktop.contentList(id),id);
     assert.ok(rows.some(row=>selected(row)&&row.managed&&!row.missing));
