@@ -13,6 +13,8 @@ import {curseForgePublicClientFilename} from '../desktop/curseforge-public-clien
 import {directCurseForgeBuildFlag, directCurseForgeInput, publicCurseForgeBuildEnvironment,
   takePublicCurseForgeBuildConfig} from '../scripts/curseforge-public-client-build180.mjs';
 
+import {assertDirectReleaseProtection,assertReviewedDirectRelease} from '../scripts/curseforge-public-release180.mjs';
+
 const fixture = 'synthetic-public-client-QA-credential-only';
 const flags = ['--public',directCurseForgeBuildFlag];
 const record = {
@@ -123,4 +125,65 @@ test('bundled runtime ignores private env and backend and safely rejects lost, c
     assert.equal(result.stdout+result.stderr,'');
   }
   assert.equal(JSON.parse(readFileSync(join(installed,curseForgePublicClientFilename))).approvalId,'fixture');
+});
+
+
+test('direct release preflight accepts exactly the reviewed manual source and complete issuer record',()=>{
+  const sha = 'a'.repeat(40);
+  const dispatch = {GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REPOSITORY:'ayr1k/amber-launcher',
+    GITHUB_REF:'refs/heads/main',GITHUB_REF_TYPE:'branch',GITHUB_SHA:sha,GITHUB_WORKFLOW_SHA:sha,
+    EXPECTED_SOURCE_SHA:sha,AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID:'fixture'};
+  assert.equal(assertReviewedDirectRelease(dispatch,sha,false,record),sha);
+  for (const override of [
+    {GITHUB_EVENT_NAME:'pull_request'}, {GITHUB_EVENT_NAME:'pull_request_target'},
+    {GITHUB_EVENT_NAME:'push'}, {GITHUB_REPOSITORY:'someone-fork/amber-launcher'},
+    {GITHUB_REF:'refs/heads/codex/preview'}, {GITHUB_REF:'refs/tags/main',GITHUB_REF_TYPE:'tag'},
+    {GITHUB_WORKFLOW_SHA:'b'.repeat(40)}, {GITHUB_SHA:'b'.repeat(40)},
+    {EXPECTED_SOURCE_SHA:'not-a-full-commit'}
+  ]) assert.throws(()=>assertReviewedDirectRelease({...dispatch,...override},sha,false,record),/clean checkout/);
+  assert.throws(()=>assertReviewedDirectRelease(dispatch,'b'.repeat(40),false,record),/clean checkout/);
+  assert.throws(()=>assertReviewedDirectRelease(dispatch,sha,true,record),/clean checkout/);
+  for (const approvals of [{}, {fixture:{...record.fixture,issuerReference:''}},
+    {fixture:{...record.fixture,credentialSha256:'not-a-digest'}},
+    {fixture:{...record.fixture,scope:'private-use-only'}}]) {
+    assert.throws(()=>assertReviewedDirectRelease(dispatch,sha,false,approvals),/complete issuer approval/);
+  }
+});
+
+test('release protection requires current main, environment reviewers and an exact branch rule',async()=>{
+  const sha = 'a'.repeat(40);
+  const responses = {
+    '/branches/main':{commit:{sha}},
+    '/environments/amber-release-build':{name:'amber-release-build',can_admins_bypass:false,
+      protection_rules:[{type:'required_reviewers',reviewers:[{type:'User',reviewer:{id:1}}]}],
+      deployment_branch_policy:{custom_branch_policies:true}},
+    '/environments/amber-release-build/deployment-branch-policies':{total_count:1,branch_policies:[{name:'main',type:'branch'}]}
+  };
+  const envPoint = '/environments/amber-release-build';
+  const policyPoint = envPoint + '/deployment-branch-policies';
+  const makeFetch = (changes = {}) => async (address,options) => {
+    const url = new URL(address);
+    assert.equal(url.origin,'https://api.github.com');
+    assert.ok(url.pathname.startsWith('/repos/ayr1k/amber-launcher/'));
+    assert.equal(options.redirect,'error');
+    assert.equal(options.credentials,'omit');
+    assert.equal('Authorization' in options.headers,false);
+    const route = url.pathname.slice('/repos/ayr1k/amber-launcher'.length);
+    const response = (Object.hasOwn(changes,route) ? changes : responses)[route];
+    assert.notEqual(response,undefined);
+    return response===null ? new Response(null,{status:404}) : Response.json(response);
+  };
+  await assertDirectReleaseProtection(sha,makeFetch());
+  await assert.rejects(assertDirectReleaseProtection(sha,makeFetch({'/branches/main':{commit:{sha:'b'.repeat(40)}}})),/no longer the main/);
+  await assert.rejects(assertDirectReleaseProtection(sha,makeFetch({[envPoint]:null})),/verify current GitHub release protection/);
+  for (const changes of [
+    {[envPoint]:{...responses[envPoint],can_admins_bypass:true}},
+    {[envPoint]:{...responses[envPoint],protection_rules:[{type:'required_reviewers',reviewers:[]}]}},
+    {[envPoint]:{...responses[envPoint],deployment_branch_policy:{custom_branch_policies:false}}},
+    {[policyPoint]:{total_count:1,branch_policies:[{name:'main',type:'tag'}]}},
+    {[policyPoint]:{total_count:1,branch_policies:[{name:'*',type:'branch'}]}},
+    {[policyPoint]:{total_count:2,branch_policies:[{name:'main',type:'branch'},{name:'preview',type:'branch'}]}}
+  ]) {
+    await assert.rejects(assertDirectReleaseProtection(sha,makeFetch(changes)),/needs environment reviewers/);
+  }
 });

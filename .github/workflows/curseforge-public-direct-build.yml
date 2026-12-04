@@ -1,0 +1,92 @@
+name: Reviewed Windows CurseForge direct build
+run-name: Windows CurseForge direct verification for ${{ github.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed main commit
+        required: true
+        type: string
+      approval_id:
+        description: Issuer approval record in the reviewed commit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main' && github.ref_type == 'branch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: prototype
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Verify reviewed source, issuer record and release environment
+        env:
+          EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
+        run: node scripts/curseforge-public-release180.mjs
+
+  build:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main' && github.ref_type == 'branch' }}
+    needs: preflight
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: amber-release-build
+    defaults:
+      run:
+        working-directory: prototype
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        id: pnpm
+        with:
+          version: '11.25.0'
+          package_json_file: prototype/package.json
+      - name: Recheck reviewed SHA and protection after approval
+        env:
+          EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
+        run: node scripts/curseforge-public-release180.mjs
+      - name: Build and verify both Windows editions on the protected runner
+        env:
+          EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
+          PNPM_DEST: ${{ steps.pnpm.outputs.dest }}
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pnpmPackage = Join-Path $env:PNPM_DEST 'node_modules/pnpm/package.json'
+          $pnpmBin = (Get-Content -Raw -LiteralPath $pnpmPackage | ConvertFrom-Json).bin.pnpm
+          $pnpmCli = Join-Path (Split-Path -Parent $pnpmPackage) $pnpmBin
+          node scripts/release-verify-build.mjs --source-sha $env:EXPECTED_SOURCE_SHA --pnpm $pnpmCli --windows-only --public --curseforge-public-direct
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Report only installer hashes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          foreach ($product in @('AMBER','AmberE')) {
+            $asset = "$product-$version-Setup-x64.exe"
+            $sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath "releases/$version/$asset").Hash.ToLowerInvariant()
+            "$asset SHA-256 $sha256" | Out-File -LiteralPath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }

@@ -11,13 +11,20 @@ function configurationError() {
     {code:'CURSEFORGE_PUBLIC_CLIENT_CONFIG'});
 }
 
-export function validatePublicCurseForgeCredential(approvalId, credential, approvals = curseForgePublicClientApprovals) {
+export function approvedPublicCurseForgeClient(approvalId, approvals = curseForgePublicClientApprovals) {
   if (typeof approvalId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(approvalId) ||
       !Object.hasOwn(approvals,approvalId)) throw configurationError();
   const approval = approvals[approvalId];
   if (!approval || typeof approval !== 'object' || approval.scope !== 'amber-and-ambere-windows-public-api-and-edge' ||
       typeof approval.issuerReference !== 'string' || !approval.issuerReference.trim() ||
-      typeof credential !== 'string' || !/^[\x21-\x7e]{1,512}$/.test(credential) ||
+      typeof approval.credentialSha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(approval.credentialSha256)) throw configurationError();
+  return approval;
+}
+
+export function validatePublicCurseForgeCredential(approvalId, credential, approvals) {
+  const approval = approvedPublicCurseForgeClient(approvalId, approvals);
+  if (typeof credential !== 'string' || !/^[\x21-\x7e]{1,512}$/.test(credential) ||
       createHash('sha256').update(credential).digest('hex') !== approval.credentialSha256) throw configurationError();
   return credential;
 }
