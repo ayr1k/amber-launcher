@@ -131,6 +131,13 @@ jobs:
       - name: Upgrade previous stable installations with a running SDK 1.0 plugin
         if: contains(fromJSON('["task/1.7.12-sdk-amberlink","codex/1.8.0-launcher-rc"]'), github.head_ref || github.ref_name)
         run: ./scripts/qa-upgrade1712.ps1
+      - name: Verify bundled CurseForge direct access in both clean Windows setups
+        timeout-minutes: 7
+        if: github.event_name == 'pull_request' && github.repository == 'ayr1k/amber-launcher' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/curseforge-mcim180'
+        env:
+          AMBER_TEST_RUNNER: ${{ runner.environment }}
+          AMBER_TASK_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/qa-curseforge-mcim180.mjs --direct-fixture
       - name: Record tested revision
         shell: pwsh
         run: |

@@ -37,7 +37,7 @@ function cacheTimestamp(value, now) {
   return Number.isFinite(date) && date <= now + 60_000 ? date : -Infinity;
 }
 
-function cacheFreshnessProblem(value, headers, now, freshnessHeader) {
+export function cacheFreshnessProblem(value, headers, now, freshnessHeader) {
   const payload = value?.data ?? value?.hits ?? value;
   const entries = Array.isArray(payload) ? payload : [payload];
   let dates;

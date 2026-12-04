@@ -92,3 +92,13 @@ Use chart nodes with kind line/bar and points [{label,value}]; null breaks the l
 SDK 1 (launcher 1.7.11) introduces the four extension points, isolated ECMAScript, presentation trees, the grants above and manual package replacement. Declare a closed SDK range. Check amber.version and amber.has before optional features. Breaking API changes require a new SDK major.
 
 SDK 1 于 1.7.11 引入上述扩展点、事件和授权。通过 sdk.min/max、amber.version 和 amber.has 检查兼容性。单插件 QuickJS 堆 16 MiB，入口 500 ms、每个回调 250 ms，渲染树最多 800 节点、深度 24；单条消息 64 KiB。超出执行预算终止当前插件。安装包最大 4 MiB、最多 64 个文件。无远程入口或自动热更新。
+
+## Independent offline content
+
+Declare a content extension and the content.catalogue permission. After the user grants it, call amber.content.publishCatalogue(extensionId, projects) on activation and when permissions change. The existing content.provide method publishes links to storefront projects. The catalogue method publishes its own projects and versions.
+
+See examples/independent-library. From the kit directory, run node package.mjs pack examples/independent-library /path/to/independent-library.amberplugin. Each version declares supported game versions and loaders, file name, size, SHA-256 and a .txt asset containing standard base64 for its JAR or ZIP. Files are limited to 512 KiB each and the normal plugin package limits apply. Include assets you have permission to distribute. The provider requires no network domains.
+
+Enable the plugin, grant its catalogue permission, and open Plugin catalogues on a managed instance's Content page. Find the project, choose a compatible version, and review the installation plan. The host checks the declared compatibility, file size and SHA-256 and rechecks the publisher's current permission. Installation runs through the existing tasks and content transaction. The interface supports mods, resource packs and shaders. A resource pack can then be selected in Minecraft.
+
+The offline atlas reads its bulk asset in bounded chunks. Grant assets.read and tasks.create, then open the atlas and choose Index atlas sections. Use Cancel under Plugin tasks in Task Center. The sample calls background.wait(id, ms) between batches to respect the host request budget and keeps the previous completed index if cancelled. A package that fails validation leaves the installed version available.

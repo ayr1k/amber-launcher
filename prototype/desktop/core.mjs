@@ -8,10 +8,11 @@ import {validateIcon} from './appearance.mjs';
 export const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-export async function atomicJson(path, value) {
+export async function atomicJson(path, value, beforePublish) {
   const temporary = path + '.' + randomUUID() + '.tmp';
   try {
     await writeFile(temporary, JSON.stringify(value, null, 2), { flag: 'wx' });
+    beforePublish?.();
     await rename(temporary, path);
   } finally { await rm(temporary, { force: true }); }
 }

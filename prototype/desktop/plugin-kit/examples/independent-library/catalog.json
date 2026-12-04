@@ -1,0 +1,38 @@
+[
+  {
+    "id": "resources",
+    "title": "Independent Library Stone",
+    "description": "An offline resource pack supplied by this example plugin.",
+    "type": "resourcepack",
+    "versions": [
+      {
+        "id": "r1",
+        "label": "1.1",
+        "gameVersions": [
+          "1.21.1"
+        ],
+        "loaders": [],
+        "file": {
+          "name": "independent-library-1.zip",
+          "asset": "resource-1.txt",
+          "size": 393,
+          "sha256": "a497058344cff9559266b24e85a52031fb95e76391b3de10241e0a0b5c3a267f"
+        }
+      },
+      {
+        "id": "r2",
+        "label": "1.2",
+        "gameVersions": [
+          "1.21.1"
+        ],
+        "loaders": [],
+        "file": {
+          "name": "independent-library-2.zip",
+          "asset": "resource-2.txt",
+          "size": 393,
+          "sha256": "9bc8c2927e50d0f52f550a25d33362ddf5f41d7a8f5e2fb80df4e1951ad742cc"
+        }
+      }
+    ]
+  }
+]

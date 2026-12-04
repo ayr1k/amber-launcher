@@ -2,12 +2,49 @@
 
 See [CurseForge integration](CURSEFORGE-ACCESS.md). Use .github/workflows/release-verify.yml with the reviewed exact source SHA. The manual workflow must be present on the default branch before it can be dispatched. The default workflow, main-branch CI and pull requests build verification artifacts without a bundled CurseForge key. GitHub stores them as Actions artifacts. Packaging does not publish a Release.
 
-The manual public_channel=true build runs only in the amber-release-build environment for the original main branch. Require reviewers, restrict it to main, and disable bypass. Only after CurseForge has granted written authorization for the maintainer-owned backend, set the environment's non-secret AMBER_CURSEFORGE_APPROVED_API_BASE and AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID. The build accepts only the reviewed backend route and writes its non-secret descriptor. This draft uses a reserved fixture pin and rejects public packaging until a deployable pin is reviewed. The launcher never bundles a CurseForge API key.
+The manual public_channel=true build runs only in the amber-release-build environment for the original main branch. Require reviewers, restrict it to main, and disable bypass. Only after CurseForge has granted written authorization for the maintainer-owned backend, set the environment's non-secret AMBER_CURSEFORGE_APPROVED_API_BASE and AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID. The build accepts only the reviewed backend route and writes its non-secret descriptor. This draft uses a reserved fixture pin and rejects public packaging until a deployable pin is reviewed. The backend build does not bundle a CurseForge API key.
 
-The direct API remains available only with an authorized private process key supplied at runtime. Use the relay contract fixtures for offline review.
+The ordinary direct API mode accepts an authorized private process key at runtime. Use the relay contract fixtures for backend offline review.
 
 The stable channel requires CurseForge to work in both editions. Before approving an actual release, test the exact public configuration on a clean Windows profile with no local AMBER_CURSEFORGE_API_KEY override, prior settings, or content cache. Search CurseForge for a current project and open its detail and version list. Select a third-party-downloadable file for the target game version and confirm the client downloads and validates the expected upstream file hash. Repeat in both editions. Record build SHA and channel, project and file IDs, resulting hash and pass/fail. Keep credentials, headers, temporary URLs and personal paths out of the evidence. A mocked result or keyless CI artifact cannot satisfy this gate. If no authorized credential path exists or the real test fails, hold the release.
 
 Local entry: pnpm release:verify-build --source-sha SHA. Direct node invocation also needs --pnpm PATH_TO_PNPM_CJS. Use --windows-only for local checks. The three-repository stable verifier requires all platforms. The entry verifies a clean checkout, installs locked dependencies, runs regressions and smoke tests, builds both editions, exports fixed-commit source and records hashes in build-inventory.json.
 
 The operational SOP lives in ayr1k/ayr1k.github.io:ops/RELEASE-SOP.md. Verify the Link release on its public download path before enabling its installation entry in the launcher Release.
+
+## Windows public direct build
+
+The backend workflow remains available separately. The Windows direct workflow is manual, uses the original repository's current main commit, and starts with a secret-free preflight. It checks the exact dispatch SHA, source checkout, authorization record, and environment rules. The build job rechecks protection after approval. Previews and normal CI use their existing configuration.
+
+1. Confirm the issuer permits distribution of the dedicated application credential in both Windows installers and its use on the official CurseForge API and Edge CDN. Keep a reviewed record on main in the Windows client approval register. Use an issuer record only when a reviewer verified the evidence. The internal record for this controlled acceptance is amber-cf-windows-owner-2026-12-04. Its source is the repository maintainer's statement about issuer authorization. The maintainer supplied no issuer reference. This record carries no independent verification of the issuer's grant. A release reviewer must confirm the recorded scope is sufficient for the intended run.
+2. Use amber-release-build with authorized Required reviewers, administrative bypass disabled and exactly the Branch rule main. Keep AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL in Environment secrets. For this maintainer record, add the separate Environment secret AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING with value <approval-id>:<64 lowercase SHA-256 digits>. Supply the fingerprint already derived by the credential custodian. The build computes its own digest from the credential and requires an exact match bound to the chosen record. An absent, malformed or mismatched binding stops packaging. Keep both names absent from repository and organization Secrets. Keep both values out of workflow inputs, logs, committed source and artifacts.
+3. After the workflow and record have been reviewed on main, dispatch **Reviewed Windows CurseForge direct build** from main with the exact reviewed SHA and the record's ID. The separate release environment approval still applies. The credential and binding are scoped to the one Windows build step, and the verifier removes them from its process environment ahead of dependencies, regressions and smoke checks. Windows packaging receives them for the intended payload only. After building, a separate step installs both original Setup files in clean Windows profiles. It verifies search, the AppleSkin NeoForge 1.21.1 file, its byte count and hashes, and the enabled state after restart. The app uses its packaged configuration and its normal HTTPS transport with AMBER's service domains blocked. The installers stay on the ephemeral runner, and the workflow reports installer hashes and acceptance results. Publication remains a separate decision.
+
+Authorized maintainers can calculate the fingerprint on a controlled machine using the hidden prompt below. An approved build computes the digest in memory and reports the match only. Use the exact credential bytes without trimming or adding a newline. Share or store the resulting binding only through the protected configuration.
+
+~~~powershell
+$secret = Read-Host 'Dedicated public client credential' -AsSecureString
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+try {
+    if ($secret.Length -lt 1 -or $secret.Length -gt 512) { throw 'Invalid credential length' }
+    $bytes = [byte[]]::new($secret.Length)
+    for ($i = 0; $i -lt $bytes.Length; $i++) {
+        $char = [Runtime.InteropServices.Marshal]::ReadInt16($ptr,2 * $i)
+        if ($char -lt 33 -or $char -gt 126) { throw 'Invalid credential character' }
+        $bytes[$i] = $char
+    }
+    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+} finally {
+    if ($null -ne $bytes) { [Array]::Clear($bytes,0,$bytes.Length) }
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+    $secret.Dispose()
+}
+~~~
+
+If the exact installers selected for release are built on a maintainer-controlled Windows host, repeat live acceptance there. Use restricted storage accessible only to authorized testers, and the same reviewed main SHA and approval record. Scope the authorized credential and binding to the build process. The local entry is:
+
+~~~powershell
+pnpm release:verify-build --source-sha <reviewed-sha> --windows-only --public --curseforge-public-direct
+~~~
+
+Anyone with a built installer can retrieve the embedded application credential. Keep both pre-release installers in restricted storage until authorized for release. Compare and retain hashes for the exact two installers used in acceptance. Install both into clean profiles without credential and binding environment overrides, block AMBER's domains, and check actual CurseForge search, compatible version, authorized download, upstream hash, install and persistence. Record only the reviewed SHA, file IDs, hashes and result. The protected hosted evidence applies to the two binaries installed during that run. A separately built release needs its own exact-asset acceptance evidence.

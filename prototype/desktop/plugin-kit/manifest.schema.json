@@ -57,7 +57,7 @@
     },
     "permissions": {
       "type": "array",
-      "maxItems": 16,
+      "maxItems": 17,
       "uniqueItems": true,
       "items": {
         "enum": [
@@ -75,7 +75,8 @@
           "assets.read",
           "tasks.create",
           "plugins.message",
-          "content.provide"
+          "content.provide",
+          "content.catalogue"
         ]
       }
     },

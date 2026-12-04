@@ -16,7 +16,7 @@ export function CatalogSource({source}){
  const english=getLocale()==='en-US';
  const cacheReasons={stale:english?'stale cache':'缓存过期','cache-miss':english?'cache miss':'缓存未命中',
   'cache-unverified':english?'cache date unverified':'无法确认缓存时间'};
- return <p className="muted">{english?'Metadata source':'元数据来源'} · {source.host}{source.failures?.map((attempt,i)=>
+ return <p className="muted">{english?'Metadata source':'元数据来源'} · {source.host}{source.browseOnly && <small> · {english?'Browse only':'仅供浏览'}</small>}{source.failures?.map((attempt,i)=>
   <small key={i}> · {english?'Fallback after':'回退前'} {attempt.host} ({cacheReasons[attempt.reason]||
     (attempt.status?'HTTP '+attempt.status:attempt.reason)})</small>)}</p>;
 }

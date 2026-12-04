@@ -40,3 +40,4 @@ prototype/desktop/vendor/openpgp.mjs
 prototype/desktop/vendor/LICENSE-openpgp
 
 prototype/desktop/bin/system-java-verifier.exe
+/prototype/desktop/curseforge-public-client.json

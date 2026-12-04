@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import {ContentApiSources} from './content-sources176.mjs';
+import {officialCurseForgeCdnURL} from './curseforge-cdn180.mjs';
 
 const curseForgeEdge = 'https://edge.forgecdn.net';
 const media = 'https://mediafilez.forgecdn.net';
@@ -23,14 +24,14 @@ export function curseForgeFileURL(value) {
 }
 
 function projectPermission(project) {
-  return {id: String(project.id), permitted: project.allowModDistribution !== false && project.isAvailable !== false};
+  return {id: String(project.id), permitted: project.allowModDistribution === true && project.isAvailable !== false};
 }
 
 function filePermission(value) {
   const identity = `cf-${value.modId}-${value.id}`;
   const rawHash = Array.isArray(value.hashes) && value.hashes.find(h => h?.algo === 1)?.value;
   const hash = typeof rawHash === 'string' ? rawHash.toLowerCase() : null;
-  const url = value.isAvailable === false ? null : curseForgeFileURL(value.downloadUrl);
+  const url = value.isAvailable === true ? curseForgeFileURL(value.downloadUrl) : null;
   return {identity, url, hash, size: value.fileLength};
 }
 
@@ -58,14 +59,22 @@ function blocked(reason) {
   return Object.assign(Error(reason), {code: 'CURSEFORGE_DISTRIBUTION', status: 403});
 }
 
-export async function authorizedCurseForgeURL(file, {fetcher, request, signal, refresh = false}) {
+function directAddress(value) {
+  try {
+    return officialCurseForgeCdnURL(value).href;
+  } catch {
+    throw blocked('CurseForge did not return a valid direct file address. Open the official file page. / CurseForge 未提供有效的直连地址，请打开官方文件页。');
+  }
+}
+
+export async function authorizedCurseForgeURL(file, {fetcher, request, signal, refresh = false, direct = false}) {
   const match = exactId.exec(file.versionId || '');
   if (!match) throw blocked('CurseForge could not verify the file ID. Use the original CurseForge manifest or the project page. / 无法验证 CurseForge 文件 ID，请使用原始 CurseForge 清单或打开项目页。');
   const [, projectId, fileId] = match;
   const api = new ContentApiSources({fetcher}, request);
   const json = path => api.json('curseforge', path, {signal, officialOnly: true});
 
-  const approval = refresh ? undefined : file[previewApproval];
+  const approval = refresh || direct ? undefined : file[previewApproval];
   const now = Date.now();
   let project = approval?.project.id === projectId && approval.project.until > now ? approval.project : null;
   if (!project) {
@@ -83,12 +92,12 @@ export async function authorizedCurseForgeURL(file, {fetcher, request, signal, r
   }
   if (!entry?.url) throw blocked('CurseForge did not provide an authorized file address. Open the project page. / CurseForge 未提供已授权的文件地址，请打开项目页。');
   const expectedSha1 = file.algorithm === 'sha256' ? file.curseForgeSha1 : file.hash;
-  if (!/^[a-f0-9]{40}$/.test(expectedSha1) || entry.hash !== expectedSha1 || entry.size !== file.size) {
+  if (!/^[a-f0-9]{40}$/.test(expectedSha1) || entry.hash !== expectedSha1 || !Number.isSafeInteger(entry.size) || entry.size < 1 || entry.size !== file.size) {
     throw Object.assign(Error('CurseForge file hash or size changed. Preview the exact version again. / CurseForge 文件校验值或大小已变化，请重新预览该版本。'), {code: 'CHECKSUM'});
   }
-  if (!refresh || entry.url !== file.url) return entry.url;
+  if (!refresh || entry.url !== file.url) return direct ? directAddress(entry.url) : entry.url;
   const {data} = await json(`mods/${projectId}/files/${fileId}/download-url`);
   const refreshed = curseForgeFileURL(data);
   if (!refreshed) throw blocked('CurseForge did not authorize a new file address / CurseForge 未提供新的已授权下载地址');
-  return refreshed;
+  return direct ? directAddress(refreshed) : refreshed;
 }

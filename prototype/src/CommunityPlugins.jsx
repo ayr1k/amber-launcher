@@ -24,7 +24,7 @@ const permissionLabels={
   "files.write": "导出文本文件"
 };
 function permissionName(id){
- const names={'assets.read':['读取离线资源','Read offline assets'],'plugins.message':['与其他插件通信','Message other plugins'],'tasks.create':['创建后台任务','Create background tasks'],'content.provide':['提供下载目录','Provide download catalogues']};
+ const names={'assets.read':['读取离线资源','Read offline assets'],'plugins.message':['与其他插件通信','Message other plugins'],'tasks.create':['创建后台任务','Create background tasks'],'content.provide':['提供下载目录','Provide download catalogues'],'content.catalogue':['提供随插件打包的可安装内容','Provide installable content bundled with the plugin']};
  if(names[id])return th(...names[id]);
  return permissionLabels[id]?translateText(permissionLabels[id]):translateText("发送 HTTPS 请求");
 }
