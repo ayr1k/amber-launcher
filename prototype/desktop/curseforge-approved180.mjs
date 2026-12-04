@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {readFileSync} from 'node:fs';
+import {publicCurseForgeClientApprovalId} from './curseforge-public-client-mode180.mjs';
 
 const upstream = 'https://api.curseforge.com';
 // Reserved fixture pin for code review. A deployable pin requires separate review.
@@ -43,6 +44,7 @@ export function curseForgeBackendRoute(path, searchParams) {
 // Enable only when the provider authorizes this maintainer-owned route in writing.
 // The approval record is operational evidence; this switch is not a grant.
 export function approvedCurseForgeBackend(env = process.env) {
+  if (publicCurseForgeClientApprovalId !== null) return null;
   let value = env.AMBER_CURSEFORGE_APPROVED_API_BASE;
   let approval = env.AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID;
   if (!value && env === process.env) {

@@ -11,3 +11,17 @@ The stable channel requires CurseForge to work in both editions. Before approvin
 Local entry: pnpm release:verify-build --source-sha SHA. Direct node invocation also needs --pnpm PATH_TO_PNPM_CJS. Use --windows-only for local checks. The three-repository stable verifier requires all platforms. The entry verifies a clean checkout, installs locked dependencies, runs regressions and smoke tests, builds both editions, exports fixed-commit source and records hashes in build-inventory.json.
 
 The operational SOP lives in ayr1k/ayr1k.github.io:ops/RELEASE-SOP.md. Verify the Link release on its public download path before enabling its installation entry in the launcher Release.
+
+## Windows public direct build candidate
+
+The existing hosted workflow still uses its reviewed backend configuration. The separate Windows direct mode is off by default. Its committed approval register starts empty, and ordinary private runtime credentials cannot activate it. The register must identify the issuer's approval for distributing the dedicated application credential in both Windows installers and using it on the official API and Edge CDN. Record a non-sensitive evidence reference, the `amber-and-ambere-windows-public-api-and-edge` scope, and the SHA-256 of that specific credential. A CI variable by itself is insufficient.
+
+After that approval is verified, a reviewed main-only release job with required reviewers can supply `AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID` and the dedicated environment secret `AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL`. Do not share this binding with developer, preview, or backend environments. The workflow has no binding for these inputs yet. The fixed-source Windows entry for that future job is:
+
+```powershell
+pnpm release:verify-build --source-sha <reviewed-sha> --windows-only --public --curseforge-public-direct
+```
+
+The verifier removes the dedicated value before dependency installation, regression tests, source export, and app smoke checks. Only the Windows packaging step receives it, and the packager removes it from its environment before loading build tools. The verified value is included in the two installations for normal startup without a private environment key. Anyone receiving those installers can retrieve the application credential. Never include a credential whose issuer requires it to remain confidential. Keep build output and source records separate, and publish only the approved release inventory.
+
+Use a disposable Windows runner to install both Setup files into clean profiles, clear both credential environment variables, block AMBER's domains, and verify direct search, exact-file download, byte verification, and installation. Test credentials belong only in an isolated fixture. The default workflow and release branch have no path that packages one.

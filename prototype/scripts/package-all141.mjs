@@ -2,6 +2,9 @@
 // One local release command produces matching Windows/macOS/Linux/FreeBSD artifacts.
 import {readFile,mkdir,access,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';import {fileURLToPath} from 'node:url';import {spawn} from 'node:child_process';
+import {directCurseForgeInput,directCurseForgeBuildFlag} from './curseforge-public-client-build180.mjs';
+delete process.env[directCurseForgeInput];
+if(process.argv.includes(directCurseForgeBuildFlag))throw Error('Public direct packaging is only available through the Windows edition packager.');
 const root=fileURLToPath(new URL('..',import.meta.url)),pkg=JSON.parse(await readFile(join(root,'package.json'))),cache=resolve(process.env.AMBER_PLATFORM_CACHE||join(root,'../.qa/platform135-downloads'));
 const run=(file,args)=>new Promise((ok,fail)=>{const p=spawn(file,args,{cwd:root,stdio:'inherit',windowsHide:true});p.on('error',fail);p.on('exit',c=>c?fail(Error('Packaging failed: '+c)):ok());});
 await run(process.execPath,[join(root,'scripts/package-editions.mjs'),...process.argv.slice(2)]);
