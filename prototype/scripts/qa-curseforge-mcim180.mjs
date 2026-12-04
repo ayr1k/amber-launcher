@@ -13,7 +13,8 @@ import {qualifyRecentSample} from './qa-mcim-recent180.mjs';
 
 const run = promisify(execFile);
 const allowedEnvironment = () => Object.fromEntries(
-  ['SYSTEMROOT','WINDIR','SYSTEMDRIVE','COMSPEC','TEMP','TMP','PATH','PATHEXT','APPDATA','PROGRAMFILES','PROGRAMFILES(X86)']
+  ['SYSTEMROOT','WINDIR','SYSTEMDRIVE','COMSPEC','TEMP','TMP','PATH','PATHEXT','APPDATA','LOCALAPPDATA','USERPROFILE','HOMEDRIVE','HOMEPATH',
+   'PROGRAMDATA','ALLUSERSPROFILE','PROGRAMFILES','PROGRAMFILES(X86)','PSMODULEPATH','PROCESSOR_ARCHITECTURE']
     .flatMap(name=>process.env[name] ? [[name,process.env[name]]] : [])
 );
 const filename = 'appleskin-neoforge-mc1.21-3.0.9.jar';
@@ -283,8 +284,9 @@ async function directSetupFixture() {
   const fixtureName = 'qa-curseforge-direct-fixture180.mjs';
   for (const product of ['AMBER','AmberE']) {
     const fakeKey = 'AMBER_QA_FAKE_' + randomUUID();
-    phase = product + ' clean Setup and pristine payload scan';
+    phase = product + ' silent NSIS Setup and provenance';
     const executable = await install(temp,product);
+    phase = product + ' pristine payload scan';
     const desktop = await scanDefaultInstallation(executable,fakeKey);
     console.log(product + ' CLEAN_NSIS_INSTALL_AND_NO_FAKE_CREDENTIAL_OK ' + process.env.AMBER_TASK_HEAD);
     // Inject only the transport fixture into the disposable installed copy. The executable,
@@ -419,7 +421,9 @@ function reportFailure(error) {
   const notice = /^Live catalogue (?:HTTP \d{3}|freshness unverified|unavailable|request failed|sample missing)$/
     .test(error.message) ? ' (' + error.message + ')' : '';
   const kind = error?.name === 'TimeoutError' ? 'timeout' : error?.name === 'AssertionError' ? 'assertion' : 'execution';
-  console.error('CurseForge Windows acceptance stopped at ' + phase + notice + ' [' + kind + '].');
+  const code = typeof error?.code === 'number' ? ' exit=' + error.code :
+    /^(?:ENOENT|EACCES|EPERM|ENAMETOOLONG|ERR_INVALID_ARG_TYPE|ERR_ASSERTION)$/.test(error?.code ?? '') ? ' code=' + error.code : '';
+  console.error('CurseForge Windows acceptance stopped at ' + phase + notice + ' [' + kind + code + '].');
 }
 
 try {
