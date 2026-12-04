@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MPL-2.0
+// Loaded only by the hosted acceptance harness inside its disposable installation.
+const api = 'https://api.curseforge.com';
+const edge = 'https://edge.forgecdn.net';
+const handoff = 'https://mediafilez.forgecdn.net';
+const projectPath = '/v1/mods/123';
+const filePath = projectPath + '/files/456';
+const payloadPath = '/files/100/456/hosted-direct-fixture.jar';
+const key = process.env.AMBER_QA_DIRECT_FAKE_KEY;
+const {product, sample, base64} = JSON.parse(process.env.AMBER_QA_DIRECT_DATA ?? '{}');
+const userAgent = (product === 'AMBER' ? 'ayr1k/amber-launcher' : 'ayr1k/AmberE') + '/1.8.0 ';
+if (!/^AMBER_QA_FAKE_[a-f0-9-]{36}$/.test(key ?? '') || !['AMBER','AmberE'].includes(product)) {
+  throw new Error('Hosted fixture configuration missing');
+}
+
+const project = {id:123, name:sample.title, summary:'Isolated Windows QA fixture', slug:'hosted-direct-fixture',
+  isAvailable:true, allowModDistribution:true, gameId:432, classId:6, authors:[{name:'AMBER QA'}]};
+const file = {id:456, modId:123, gameId:432, fileName:sample.filename, displayName:sample.versionTitle,
+  downloadUrl:edge+payloadPath, isAvailable:true, fileLength:sample.bytes, hashes:[{algo:1,value:sample.sha1}],
+  gameVersions:['1.21.1','NeoForge'], releaseType:1, dependencies:[]};
+const bytes = Buffer.from(base64,'base64');
+const requests = [];
+let invalidRequests = 0;
+let amberRequests = 0;
+
+globalThis.amberDirectFixtureEvidence = (reset = false) => {
+  const evidence = {requests:[...requests], invalidRequests, amberRequests};
+  if (reset) {
+    requests.length = 0;
+    invalidRequests = 0;
+    amberRequests = 0;
+  }
+  return evidence;
+};
+globalThis.fetch = async (input, options) => {
+  const url = new URL(String(input));
+  if (![api,edge,handoff].includes(url.origin)) {
+    if (url.hostname === 'ayuki-ayr1k.com' || url.hostname.endsWith('.ayuki-ayr1k.com') ||
+        url.pathname.startsWith('/api/curseforge/')) amberRequests++;
+    throw new Error('Host blocked by the offline QA fixture');
+  }
+  const headers = new Headers(options?.headers);
+  if (options?.method!=='GET' || options.redirect!=='manual' || options.credentials!=='omit' ||
+      options.referrerPolicy!=='no-referrer' || options.cache!=='no-store' ||
+      headers.get('x-api-key')!==(url.origin===handoff?null:key) ||
+      headers.has('cookie') || headers.has('authorization') ||
+      !headers.get('user-agent')?.startsWith(userAgent) || url.href.includes(key)) {
+    invalidRequests++;
+    throw new Error('Unexpected official transport request in QA');
+  }
+
+  requests.push([url.hostname,url.pathname]);
+  if (url.origin===api) {
+    if (url.pathname==='/v1/categories') return Response.json({data:[]});
+    if (url.pathname==='/v1/mods/search') {
+      const matches = url.searchParams.get('searchFilter')===sample.title;
+      return Response.json({data:matches?[project]:[],pagination:{totalCount:matches?1:0}});
+    }
+    if (url.pathname===projectPath) return Response.json({data:project});
+    if (url.pathname===projectPath+'/files') return Response.json({data:[file],pagination:{totalCount:1}});
+    if (url.pathname===filePath) return Response.json({data:file});
+  }
+  if (url.pathname===payloadPath) {
+    if (url.origin===edge) return new Response(null,{status:302,headers:{location:handoff+payloadPath}});
+    if (url.origin===handoff) return new Response(bytes);
+  }
+  invalidRequests++;
+  throw new Error('Unexpected official path in QA');
+};
