@@ -11,9 +11,26 @@ on:
         description: Authorization record in the reviewed commit
         required: true
         type: string
+      stage_windows_drafts:
+        description: Stage the tested Setup pair in the pinned GitHub drafts
+        type: boolean
+        default: false
+      amber_draft_id:
+        description: Stable AMBER draft Release ID
+        type: string
+      ambere_draft_id:
+        description: Stable AmberE draft Release ID
+        type: string
+      ambere_release_source_sha:
+        description: Reviewed AmberE source-projection commit
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: windows-release-acceptance-${{ github.repository }}
+  cancel-in-progress: false
 
 jobs:
   preflight:
@@ -107,3 +124,15 @@ jobs:
         timeout-minutes: 2
         shell: pwsh
         run: ./scripts/windows-verification-stage180.ps1 verify-assets
+      - name: Stage the verified Windows pair in the pinned GitHub drafts
+        if: ${{ success() && inputs.stage_windows_drafts }}
+        timeout-minutes: 10
+        shell: pwsh
+        env:
+          AMBER_RELEASE_DRAFT_TOKEN: ${{ secrets.AMBER_RELEASE_DRAFT_TOKEN }}
+          AMBER_RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
+          AMBER_DRAFT_ID: ${{ inputs.amber_draft_id }}
+          AMBERE_DRAFT_ID: ${{ inputs.ambere_draft_id }}
+          AMBERE_RELEASE_SOURCE_SHA: ${{ inputs.ambere_release_source_sha }}
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
+        run: ./scripts/stage-windows-release-drafts180.ps1
