@@ -104,7 +104,7 @@ globalThis.fetch = async (input, options) => {
       const matches = url.searchParams.get('searchFilter')===sample.title;
       return Response.json({data:matches?[project]:[],pagination:{totalCount:matches?1:0}});
     }
-    if (url.pathname===projectPath) return Response.json({data:project});
+    if (url.pathname===projectPath) return Response.json({data:{...project,name:sample.projectTitle}});
     if (url.pathname===projectPath+'/files') return Response.json({data:[file],pagination:{totalCount:1}});
     if (url.pathname===filePath) return Response.json({data:file});
   }

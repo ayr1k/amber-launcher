@@ -5,6 +5,8 @@ on:
       - '.github/workflows/curseforge-public-direct-build.yml'
       - '.github/workflows/windows-release-rehearsal.yml'
       - 'prototype/scripts/windows-verification-stage180.ps1'
+      - 'prototype/scripts/qa-curseforge-mcim180.mjs'
+      - 'prototype/scripts/qa-curseforge-direct-fixture180.mjs'
 permissions:
   contents: read
 jobs:
