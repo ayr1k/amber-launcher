@@ -83,6 +83,16 @@ test('maintainer attestation requires an independently supplied binding to the e
   assert.deepEqual(publicCurseForgeBuildEnvironment(config,{}),expected);
 });
 
+test('Linux public packaging requires explicit platform attestation and the same credential binding',()=>{
+  const validBinding = 'fixture:' + createHash('sha256').update(fixture).digest('hex');
+  const inputs = {...env(fixture),[directCurseForgeBindingInput]:validBinding};
+  const linuxApproved = {fixture:{...attested.fixture,linuxAttestation:{attestedBy:'test-owner',attestedOn:'2026-12-05'}}};
+  assert.throws(()=>takePublicCurseForgeBuildConfig(flags,{...inputs},attested,'linux'),{code:'CURSEFORGE_PUBLIC_CLIENT_CONFIG'});
+  assert.equal(takePublicCurseForgeBuildConfig(flags,{...inputs},linuxApproved,'linux').credential,fixture);
+  assert.throws(()=>takePublicCurseForgeBuildConfig(flags,{...env(fixture)},linuxApproved,'linux'),{code:'CURSEFORGE_PUBLIC_CLIENT_CONFIG'});
+  assert.throws(()=>takePublicCurseForgeBuildConfig(flags,{...inputs},linuxApproved,'darwin'),{code:'CURSEFORGE_PUBLIC_CLIENT_CONFIG'});
+});
+
 test('real Windows packaging entry points fail before dependencies or artifacts when no approval has been committed',()=>{
   const root = fileURLToPath(new URL('..',import.meta.url));
   for(const [file,args,pattern] of [
@@ -121,8 +131,15 @@ test('bundled runtime ignores private env and backend and safely rejects lost, c
     'curseforge-public-client-binding180.mjs'];
   for(const name of tracked)copyFileSync(new URL('../desktop/'+name,import.meta.url),join(installed,name));
   writeFileSync(join(installed,'curseforge-public-client-mode180.mjs'),"export const publicCurseForgeClientApprovalId = 'fixture';\n");
+  const approval=process.platform==='linux' ? {fixture:{...attested.fixture,
+    linuxAttestation:{attestedBy:'test-owner',attestedOn:'2026-12-05'}}} : record;
   writeFileSync(join(installed,'curseforge-public-client-approvals180.mjs'),
-    'export const curseForgePublicClientApprovals = '+JSON.stringify(record)+';\n');
+    'export const curseForgePublicClientApprovals = '+JSON.stringify(approval)+';\n');
+  if (process.platform==='linux') {
+    const binding='fixture:'+createHash('sha256').update(fixture).digest('hex');
+    writeFileSync(join(installed,'curseforge-public-client-binding180.mjs'),
+      'export const publicCurseForgeClientBinding = '+JSON.stringify(binding)+';\n');
+  }
   const key = pathToFileURL(join(installed,'curseforge-key141.mjs')).href;
   const backend = pathToFileURL(join(installed,'curseforge-approved180.mjs')).href;
   const probe = [

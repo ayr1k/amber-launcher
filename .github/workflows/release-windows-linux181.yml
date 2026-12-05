@@ -1,0 +1,130 @@
+name: 1.8.1 Windows and Linux release builds
+run-name: 1.8.1 protected acceptance on ${{ inputs.source_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed AMBER main commit
+        required: true
+        type: string
+      ambere_source_sha:
+        description: Exact AmberE source projection commit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amber-181-release
+  cancel-in-progress: false
+
+env:
+  EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
+  AMBER_TASK_HEAD: ${{ inputs.source_sha }}
+  AMBERE_RELEASE_SOURCE_SHA: ${{ inputs.ambere_source_sha }}
+  AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: amber-cf-windows-owner-2026-12-04
+
+jobs:
+  build:
+    if: github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform: win32
+          - runner: ubuntu-24.04
+            platform: linux
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    environment: amber-release-build
+    defaults:
+      run:
+        working-directory: prototype
+    env:
+      AMBER_DIRECT_RELEASE_PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Check reviewed source and protected release environment
+        run: node scripts/curseforge-public-release180.mjs
+      - name: Check the immutable AmberE source link
+        run: node scripts/stage-release181.mjs --check-source
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: '11.25.0'
+          package_json_file: prototype/package.json
+      - run: pnpm install --frozen-lockfile
+      - if: matrix.platform == 'win32'
+        run: pnpm exec install-electron
+      - name: Verify Windows release
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        run: |
+          ./scripts/windows-verification-stage180.ps1 regression
+          ./scripts/windows-verification-stage180.ps1 checks
+      - name: Verify Linux release configuration
+        if: matrix.platform == 'linux'
+        run: node --test tests/curseforge-public-client-build180.test.mjs
+      - name: Build both Windows public installers
+        if: matrix.platform == 'win32'
+        env:
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL }}
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING }}
+        run: node scripts/package-editions.mjs --public --curseforge-public-direct
+      - name: Build both Linux public installers
+        if: matrix.platform == 'linux'
+        env:
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL }}
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING }}
+        run: node scripts/package-editions.mjs --linux-stage --public --curseforge-public-direct
+      - name: Snapshot installers before acceptance
+        run: node scripts/stage-release181.mjs --snapshot
+      - name: Verify both installed Windows clients with AMBER services unavailable
+        if: matrix.platform == 'win32'
+        env:
+          AMBER_TEST_RUNNER: ${{ runner.environment }}
+        run: node scripts/qa-curseforge-mcim180.mjs --protected-direct
+      - name: Verify both Linux installations and upgrades
+        if: matrix.platform == 'linux'
+        run: bash scripts/qa-linux-deb181.sh
+      - name: Verify both installed Linux clients with AMBER services unavailable
+        if: matrix.platform == 'linux'
+        env:
+          AMBER_TEST_RUNNER: ${{ runner.environment }}
+        run: bash scripts/qa-linux-curseforge181.sh
+      - name: Stage exact accepted installers in the two release drafts
+        env:
+          AMBER_RELEASE_DRAFT_TOKEN: ${{ secrets.AMBER_RELEASE_DRAFT_TOKEN }}
+        run: node scripts/stage-release181.mjs --stage
+
+  seal:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: amber-release-build
+    defaults:
+      run:
+        working-directory: prototype
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Recheck reviewed source and protected release environment
+        run: node scripts/curseforge-public-release180.mjs
+      - name: Seal draft inventory and checksums after both platforms pass
+        env:
+          AMBER_RELEASE_DRAFT_TOKEN: ${{ secrets.AMBER_RELEASE_DRAFT_TOKEN }}
+        run: node scripts/stage-release181.mjs --seal

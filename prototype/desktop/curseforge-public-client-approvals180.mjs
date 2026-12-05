@@ -6,6 +6,7 @@ export const curseForgePublicClientApprovals = Object.freeze({
     evidenceSource:'maintainer-attestation',
     attestedBy:'ayr1k',
     attestedOn:'2026-12-04',
-    issuerReference:null
+    issuerReference:null,
+    linuxAttestation:Object.freeze({attestedBy:'ayr1k',attestedOn:'2026-12-05'})
   })
 });

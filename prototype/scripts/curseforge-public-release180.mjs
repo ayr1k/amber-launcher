@@ -18,9 +18,9 @@ export function assertReviewedDirectRelease(env, checkoutSha, dirty, approvals) 
     throw Error('Direct release requires a clean checkout of the exact reviewed main dispatch SHA.');
   }
   try {
-    approvedPublicCurseForgeClient(env.AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID, approvals);
+    approvedPublicCurseForgeClient(env.AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID, approvals, env.AMBER_DIRECT_RELEASE_PLATFORM ?? 'win32');
   } catch {
-    throw Error('The reviewed source lacks a complete authorization record for both public Windows clients.');
+    throw Error('The reviewed source lacks a complete authorization record for both public clients on the requested platform.');
   }
   return sha;
 }

@@ -10,7 +10,8 @@ const projectPath = '/v1/mods/123';
 const filePath = projectPath + '/files/456';
 const payloadPath = '/files/100/456/hosted-direct-fixture.jar';
 const {product, sample, base64} = JSON.parse(process.env.AMBER_QA_DIRECT_DATA ?? '{}');
-const userAgent = (product === 'AMBER' ? 'ayr1k/amber-launcher' : 'ayr1k/AmberE') + '/1.8.0 ';
+const {version} = JSON.parse(fs.readFileSync(new URL('../package.json',import.meta.url),'utf8'));
+const userAgent = (product === 'AMBER' ? 'ayr1k/amber-launcher' : 'ayr1k/AmberE') + '/' + version + ' ';
 const unapproved = 'https://unapproved-host.invalid';
 if (!process.argv.includes('--amber-qa-direct-fixture') || !['AMBER','AmberE'].includes(product) ||
     Object.hasOwn(process.env,'AMBER_CURSEFORGE_API_KEY') ||
