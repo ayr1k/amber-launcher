@@ -1,5 +1,7 @@
 # 1.7.5 更新源
 
+**Windows 1.8.0。** 1.7.12 的应用内稳定更新在两个源上都会过滤 `v1.8.0-windows`，即使 GitHub 将它标为最新版。升级 Windows 请手动运行 [1.8.0 安装包](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe)一次。macOS、Linux 继续使用数字版本 [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12)，FreeBSD 实验包也从该发行页手动下载。
+
 GitHub 全球源保留为旧用户默认，一般适合海外，国内连接可能受限。官方镜像位于中国香港，为大陆及周边提供另一线路；速度取决于网络，可能同步延迟。不会按 IP 分流、承诺速度或静默换源。
 
 ## 协议及信任边界

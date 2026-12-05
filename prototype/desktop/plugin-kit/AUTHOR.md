@@ -1,6 +1,6 @@
-# AMBER / AmberE Community SDK 1 · 社区插件开发规范
+# AMBER / AmberE Community SDK · 社区插件开发规范
 
-AMBER / AmberE 社区插件 SDK 2.0 候选参考
+AMBER / AmberE 社区插件 SDK 2.0 参考（随 Windows 1.8.0 发布）
 manifest.sdk 使用 {"min":2,"max":2}。旧插件继续使用 SDK 1.0/1.1 的接口、私有存储和原有授权。
 扩展点 home、navigation 分别在启动页和导航显示已启用插件的命令。用 amber.commands.register(extensionId, handler) 注册。content 将插件目录接入内容下载页。
 content.provide → amber.content.publish(extensionId,[{projectId,title}])。支持 Modrinth 项目 ID 和 cf-数字 的 CurseForge 项目。由用户选择版本、预览依赖并确认安装，任务归入现有任务中心。
@@ -11,7 +11,7 @@ assets.read → amber.assets.read(offset,length) 返回离线 bulk.bin 的 Base6
 离线开发：从 SDK 文件夹复制 examples/community-catalog 或 examples/anvil-order，在开发者模式中载入源码并手动重载。node package.mjs pack 源码目录 输出.amberplugin；node package.mjs check 输出.amberplugin。导入后启用并授权。
 离线容量样例：复制 examples/offline-atlas，运行 node generate-atlas.mjs 副本路径 生成 64 MiB 的 bulk.bin，再执行 pack 和 check。插件按页读取资源。
 
-AMBER / AmberE community SDK 2.0 candidate reference
+AMBER / AmberE community SDK 2.0 reference (Windows 1.8.0)
 Declare manifest.sdk as {"min":2,"max":2}. Existing 1.0/1.1 plugins keep their original API, private storage and grants.
 Use home and navigation to mount commands on the launch page and primary navigation. Register each with amber.commands.register(extensionId, handler). A content extension supplies a catalogue in Downloads.
 content.provide → amber.content.publish(extensionId,[{projectId,title}]). Use a Modrinth project ID or cf- followed by a numeric CurseForge ID. The user selects a compatible version, reviews dependencies and confirms installation through the usual task centre.

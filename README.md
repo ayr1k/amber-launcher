@@ -8,13 +8,13 @@
 <p align="center"><strong>Your world. Your way.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12"><img src="https://img.shields.io/badge/release-1.7.12-e9b53d?style=flat-square" alt="Release" /></a>
+  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.0-windows"><img src="https://img.shields.io/badge/Windows%20x64-1.8.0-e9b53d?style=flat-square" alt="Windows x64 1.8.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-527b68?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml"><img src="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml/badge.svg" alt="Build" /></a>
-  <a href="https://amber.ayuki-ayr1k.com/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
+  <a href="https://ayr1k.github.io/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
 </p>
 
-<p align="center"><a href="https://amber.ayuki-ayr1k.com/">Website</a> · <a href="https://amber.ayuki-ayr1k.com/#/download">Downloads</a> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="https://amber.ayuki-ayr1k.com/#/themes">Themes</a> · <a href="docs/zh-CN/README.md">简体中文</a></p>
+<p align="center"><a href="https://ayr1k.github.io/">Website</a> · <a href="https://ayr1k.github.io/#/download">Downloads</a> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="https://amber.ayuki-ayr1k.com/#/themes">Themes</a> · <a href="docs/zh-CN/README.md">简体中文</a></p>
 
 An independent Minecraft: Java Edition launcher bringing instances, content, themes and server management into one workspace.
 
@@ -28,19 +28,19 @@ An independent Minecraft: Java Edition launcher bringing instances, content, the
   </tr>
 </table>
 
-Public AMBER 1.2.1 theme previews using demonstration data; these themes also work with AmberE. Click to enlarge. See the 1.7.12 notes below for current features and platform availability.
+These screenshots show the Alloy and Nocturne themes in AMBER 1.2.1 with demonstration data. The same themes work with AmberE. Click to enlarge.
 
 ## Overview
 
 AMBER is an independent launcher for Minecraft: Java Edition. It keeps game instances separate and brings installation, mod management, recovery and launch settings into one workspace. Project-owned source is licensed under MPL-2.0.
 
-## 1.7.12
+## 1.8.0 for Windows x64
 
-Community SDK 1.1 adds plugin settings, charts, filterable tables and a playtime example. This launcher release also prepares host compatibility for the upcoming AmberLink companion.
+- The Windows release connects directly to CurseForge for search, project details, compatible versions and installation. It respects author distribution settings and verifies files before installing.
+- Use **Settings → AmberLink** to install the Windows companion and start pairing. Get the signed Android app from the [AmberLink download page](https://ayr1k.github.io/#/amberlink).
+- [Community SDK 2.0](prototype/desktop/plugin-kit/AUTHOR.md) supports independent content catalogues and large plugin assets. Existing SDK 1.0 and 1.1 plugins keep their permissions and storage.
 
-Windows/macOS/Linux/FreeBSD packages share version 1.7.12. Native macOS/Linux acceptance is pending; FreeBSD is experimental server/tools-only.
-
-Windows x64 release with additional platform downloads. [Download the installer, source and checksums](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12). Includes instance management, content recommendations, mod updates, backups and recovery.
+### Launcher features
 
 - Integrated title bar, independent window corners, remembered window placement and reorganized privacy settings.
 
@@ -53,7 +53,9 @@ Windows x64 release with additional platform downloads. [Download the installer,
 
 ## Install
 
-Download the Windows x64 Setup executable from [Releases](https://github.com/ayr1k/amber-launcher/releases), verify its SHA-256 checksum and run it. The installer offers Chinese and English. Close games and AMBER before upgrading; retain backups of important worlds. Uninstalling the program does not automatically remove game data. The installer is unsigned.
+Get [AMBER 1.8.0 Setup for Windows x64](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe) for 64-bit Intel or AMD PCs. To upgrade from Windows 1.7.12, download and run this Setup once. The older in-app stable updater skips this platform-specific release. The installer offers Chinese and English and is unsigned. Close games and AMBER before upgrading and back up important worlds. Uninstalling the launcher preserves game data.
+
+Verify the installer against the [published SHA-256 checksums](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/SHA256SUMS.txt). The AMBER 1.8.0 Setup SHA-256 is `9c1e193d27b45980d7c5033045550336fc27bf7e443a80e8b829e95bf72d6a88`.
 
 ## Account status
 
@@ -63,7 +65,14 @@ Third-party services require separate live validation. Offline mode does not gra
 
 ## Platforms and verification
 
-Windows x64: EXE; macOS Intel / Apple Silicon: separate ZIPs; Linux x64: DEB. macOS needs device testing; Linux needs full desktop/keyring and gameplay testing. FreeBSD amd64 is an experimental server/tools bundle only. Packages are unsigned and macOS is not notarized. See [setup and limitations](prototype/PLATFORMS-1.3.5.md) and the [platform downloads](https://amber.ayuki-ayr1k.com/#/download).
+| Platform | Download |
+| --- | --- |
+| Windows x64 | [1.8.0 release, Setup and checksums](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.0-windows) |
+| macOS | [1.7.12 Intel x64 ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon arm64 ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-arm64.zip) |
+| Linux x64 | [1.7.12 Debian/Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-linux-x64.deb) |
+| FreeBSD amd64 | [1.7.12 experimental server and tools TAR.GZ](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-freebsd-x64-experimental.tar.gz) |
+
+macOS still needs device testing. Linux still needs full desktop, keyring and gameplay testing. The macOS bundles are unsigned and not notarized. See [platform setup and limits](prototype/PLATFORMS-1.3.5.md) and the [platform downloads](https://ayr1k.github.io/#/download).
 
 ## Documentation
 

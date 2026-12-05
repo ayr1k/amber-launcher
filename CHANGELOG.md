@@ -1,3 +1,10 @@
+## 1.8.0 (Windows x64)
+
+- The [1.8.0 Windows release](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.0-windows) provides a Windows x64 Setup. Upgrade from Windows 1.7.12 by running the matching installer once. macOS and Linux releases and the experimental FreeBSD package remain on [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12).
+- Search CurseForge, view details, select compatible versions and install files through its official services. Downloads respect author distribution permissions and are checked for size and file integrity before installation.
+- Install the Windows companion from Settings → AmberLink and then pair with the signed Android app from the [AmberLink download page](https://ayr1k.github.io/#/amberlink).
+- Community SDK 2.0 adds independent offline content catalogues, large resource reads and cancellable background plugin tasks. Existing SDK 1.0 and 1.1 plugins retain their permissions and storage.
+
 ## 1.7.12
 
 - Community SDK 1.1 adds host-managed settings, charts, filterable tables, playtime summaries and notifications for successful mod installations. The bundled author kit includes a playtime example alongside the existing examples. SDK 1.0 plugins retain their commands, grants and storage on upgrade.

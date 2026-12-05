@@ -1,3 +1,9 @@
+# Current AMBER downloads / 当前 AMBER 下载
+
+Install [AMBER 1.8.0 Windows x64 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe) on 64-bit Intel or AMD PCs. To upgrade from Windows 1.7.12, run it manually once. Check the [SHA-256 file](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/SHA256SUMS.txt) before installation. The [1.7.12 release](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12) still provides the Intel and Apple Silicon macOS ZIPs, the Linux x64 DEB and the experimental FreeBSD server and tools archive. See the historical setup and verification notes below.
+
+64 位 Intel 和 AMD Windows 电脑使用 [AMBER 1.8.0 安装包](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe)。从 Windows 1.7.12 升级时需手动运行安装包一次，安装前请核对 [SHA-256](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/SHA256SUMS.txt)。macOS 的 Intel 和 Apple 芯片 ZIP、Linux x64 DEB 及 FreeBSD 服务端和工具实验包继续从 [1.7.12 发行页](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12)下载。下文保留历史安装与验证记录。
+
 # 1.4.1 local packages / 本地测试包
 
 Both editions now produce matching 1.4.1 artifacts through `pnpm package:all`. The user authorized 1.4.1 publication after Windows acceptance. Windows automated tests pass; macOS/Linux need target-machine acceptance. FreeBSD remains experimental server/tools-only. The historical 1.3.5 verification below describes earlier runtime checks, not 1.4.1 native acceptance. Signing remains deferred.
