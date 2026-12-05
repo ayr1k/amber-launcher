@@ -13,12 +13,22 @@ export function compareVersions(a,b){
   const parse=v=>{const m=/^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/.exec(v);if(!m)throw Error('不支持的版本号。');return [+m[1],+m[2],+m[3],m[4]?{alpha:0,beta:1,rc:2}[m[4]]:3,+(m[5]||0)];};
   const x=parse(a),y=parse(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]>y[i]?1:-1;return 0;
 }
+const stableTag = /^v?(\d+\.\d+\.\d+)(?:-(windows|windows-linux))?$/;
+function eligibleReleases(releases,current,channel,platform){
+  return releases.flatMap(release=>{
+    if (!release || release.draft || typeof release.tag_name!=='string') return [];
+    const stable=stableTag.exec(release.tag_name);
+    if (stable?.[2] && (release.prerelease || (platform!=='win32' &&
+        !(platform==='linux' && stable[2]==='windows-linux')))) return [];
+    if (channel==='stable' && (!stable || release.prerelease)) return [];
+    const version=stable?.[1] || release.tag_name.replace(/^v/,'');
+    try{return compareVersions(version,current)>0?[{release,version}]:[];}catch{return [];}
+  }).sort((a,b)=>compareVersions(b.version,a.version));
+}
 export function releaseCandidate(releases,current,product=PRODUCT_NAME,channel=current.includes('-')?'preview':'stable',platform=process.platform,arch=process.arch){
   const repository=repositories[product];if(!repository)return null;
   if(!['stable','preview'].includes(channel))throw Error('更新通道无效。');
-  return releases.filter(r=>!r.draft&&(channel==='preview'||!r.prerelease&&/^v?\d+\.\d+\.\d+$/.test(r.tag_name))).filter(r=>{try{return compareVersions(r.tag_name,current)>0;}catch{return false;}})
-    .sort((a,b)=>compareVersions(b.tag_name,a.tag_name)).map(r=>{
-      const version=r.tag_name.replace(/^v/,'');
+  return eligibleReleases(releases,current,channel,platform).map(({release:r,version})=>{
       const name=updateAssetName(product,version,platform,arch);if(!name)return null;
       const asset=r.assets?.find(a=>a.name===name&&a.state==='uploaded');
       if(!asset||!Number.isSafeInteger(asset.size)||asset.size<1||asset.size>800_000_000||!/^sha256:[a-f0-9]{64}$/.test(asset.digest||''))return null;
@@ -77,9 +87,9 @@ export class AppUpdates{
   async resolve(signal){
     const data=await this.catalogue(signal);signal?.throwIfAborted();
     // A newer release with missing assets/digests is not permission to use an older one.
-    const eligible=data.filter(r=>r&&typeof r.tag_name==='string'&&!r.draft&&(this.channel==='preview'||!r.prerelease&&/^v?\d+\.\d+\.\d+$/.test(r.tag_name))).filter(r=>{try{return compareVersions(r.tag_name,this.current)>0;}catch{return false;}}).sort((a,b)=>compareVersions(b.tag_name,a.tag_name));
+    const eligible=eligibleReleases(data,this.current,this.channel,this.platform);
     if(!eligible.length)return null;
-    const file=releaseCandidate([eligible[0]],this.current,PRODUCT_NAME,this.channel,this.platform,this.arch);
+    const file=releaseCandidate([eligible[0].release],this.current,PRODUCT_NAME,this.channel,this.platform,this.arch);
     if(!file)throw Error('新版本缺少兼容安装包或可信摘要，请重试或查看 Release。');
     if(this.source==='official-hk'){
       file.url=mirrorURL(file,PRODUCT_NAME,this.platform,this.arch);

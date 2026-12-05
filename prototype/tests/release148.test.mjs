@@ -126,10 +126,14 @@ async function assertClean(part){for(const path of [part,...segmentPaths(part)])
 const noFetch=()=>{throw Error('Recovery must not redownload');};
 test('cancellation after assembly retains verified data; a fresh process resumes and removes all sidecars',async t=>{
  const {root,file,part}=await fixture(t),source=server(),abort=new AbortController();
+ const hash=createHash(file.algorithm||'sha1');
  await assert.rejects(segmentedDownload(file,{temporary:part,signal:abort.signal,group:{},limit:()=>4,
    ensurePath:path=>ensureParents(root,path),onBytes:()=>{},
    fetchRange:(start,end,signal)=>officialFetch(file.url,{signal,fetcher:source.fetcher,headers:{Range:`bytes=${start}-${end}`}}),
-   verify:async input=>{const result=await verified(input);assert.ok(result);abort.abort(Error('Cancel after assembly verification'));return result;}
+   checksum:{
+     update:chunk=>hash.update(chunk),
+     matches(){assert.equal(hash.digest('hex'),file.hash);abort.abort(Error('Cancel after assembly verification'));return true;}
+   }
  }),/Cancel after assembly verification/);
  assert.ok(await verified({...file,path:part}));await assert.rejects(stat(file.path),{code:'ENOENT'});
  assert.equal((await Promise.all(segmentPaths(part).map(path=>stat(path)))).reduce((sum,s)=>sum+s.size,0),file.size);

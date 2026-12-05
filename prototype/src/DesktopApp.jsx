@@ -8,7 +8,7 @@ import {EnvironmentImport140} from './ServerManagement140';
 import {PageTransition} from './PageTransition';
 import {ServersWorkspace,ModeSwitch,serverNav,st} from './Servers132';
 import {ToolsPage} from './HomeModules';
-import {ThemeStudio} from './ThemeStudio';
+import {ThemeStudio} from './LazyThemeStudio';
 import {MaintenancePanel} from './MaintenancePanel';
 import {th} from './ThemeCanvas';
 import {Toolbox,SlidersHorizontal,Info,PlugsConnected} from '@phosphor-icons/react';

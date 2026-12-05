@@ -16,6 +16,7 @@
 .catalog-fit133 .browse-list>.store-results{flex:1;min-height:60px;overflow:auto;overscroll-behavior:contain}
 .catalog-fit133 .store-split .project-detail{height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:12px}
 .catalog-fit133 .store-split:not(.has-project) .browse-list{height:100%;overflow:auto}
+.content-store.catalog-fit133 .store-split:not(.has-project) .store-results article p{max-width:none;overflow-wrap:anywhere}
 .catalog-fit133 .browse-list>.inline-actions{margin:8px 0;gap:16px}
 @media(max-width:1050px){.catalog-fit133 .store-split.has-project .browse-list{display:none}.task-feedback133{right:8px;width:calc(100% - 16px)}}
 

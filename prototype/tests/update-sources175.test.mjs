@@ -87,3 +87,25 @@ test('an abort-ignoring fetcher cannot issue the next metadata request after can
  env.fetcher=async(url,options)=>{calls.push(url);await new Promise(r=>releaseResponse=r);return Response.json([env.release]);};
  const pending=app.download();app.cancel();releaseResponse();await assert.rejects(pending,/取消/);assert.equal(calls.length,1);assert.equal(app.state.phase,'cancelled');
 });
+
+test('Windows and Linux qualified stable release keeps the exact asset and mirror identities',async t=>{
+ const version='1.8.1';
+ const tag='v'+version+'-windows-linux';
+ for(const product of ['AMBER','AmberE'])for(const platform of ['win32','linux']){
+  const r=release(product,platform,'x64',version);
+  r.tag_name=tag;
+  r.assets[0].browser_download_url=r.assets[0].browser_download_url.replace('/v'+version+'/','/'+tag+'/');
+  const candidate=releaseCandidate([r],'1.8.0',product,'stable',platform,'x64');
+  assert.equal(candidate?.version,version);
+  assert.match(candidate.url,new RegExp('/'+tag+'/'));
+  assert.ok(mirrorURL(candidate,product,platform,'x64').includes('/'+version+'/'));
+  for(const arch of ['x64','arm64'])assert.equal(releaseCandidate([r],'1.7.12',product,'stable','darwin',arch),null);
+  if(product===PRODUCT_NAME){
+   const {app,env}=await fixture(t,{platform});
+   env.release=r;
+   assert.equal((await app.check()).release?.url,candidate.url);
+   r.assets[0].digest=null;
+   await assert.rejects(app.check());
+  }
+ }
+});

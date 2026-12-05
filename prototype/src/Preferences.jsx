@@ -6,7 +6,7 @@ import {DOWNLOAD_OPTIONS} from '../desktop/download-limits143.mjs';
 import {NetworkSettings} from './NetworkSettings';
 import {ControlButton} from './ControlButton.mjs';
 import {th} from './ThemeCanvas';
-import {ThemeStudio} from './ThemeStudio';
+import {ThemeStudio} from './LazyThemeStudio';
 import {appearanceDefaults} from '../desktop/theme-schema.mjs';
 import {IS_AMBERE,PRODUCT_NAME} from '../desktop/edition.mjs';
 import { useLocale } from "./Locale";import { t as translateText, translateMessage, getLocale } from "../desktop/localization.mjs";import { Select } from './Select';

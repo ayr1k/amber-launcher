@@ -129,8 +129,18 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
     // between assembly, publication and cleanup. Never recurse or follow links.
     try{
       const paths=[temporary,...segmentPaths(temporary)];
-      for(const path of paths){await ensureParents(root,path);try{if(!(await lstat(path)).isFile())throw Error('Unexpected download sidecar type / 下载临时文件类型异常');}catch(e){if(e.code!=='ENOENT')throw e;}}
-      for(const path of paths)await rm(path,{force:true});
+      // Every sidecar shares the same parent and the destination's download lock.
+      await ensureParents(root, file.path);
+      const existing = await Promise.all(paths.map(async path => {
+        try {
+          if (!(await lstat(path)).isFile()) throw Error('Unexpected download sidecar type / 下载临时文件类型异常');
+          return path;
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+          return null;
+        }
+      }));
+      for (const path of existing) if (path) await rm(path, {force:true});
     }catch(cause){throw Object.assign(Error('Download verified; temporary-file cleanup failed / 下载已校验，临时文件清理失败',{cause}),{code:'SIDECAR_CLEANUP'});}
     network?.event(file,event);return result;
   }
@@ -207,8 +217,8 @@ async function downloadUnlocked(file,{root,signal,onBytes=()=>{},fetcher=fetch,t
       if(useSegments){
         untrack=network?.track(controller);
         const result=await segmentedDownload(file,{temporary,signal:combined,network,group,
-          meter,sourceOf,limit:()=>network?.concurrency(threads,scope)||threads,
-          ensurePath:path=>ensureParents(root,path),verify:verified,
+          meter,sourceOf,checksum:fileChecksum(file),limit:()=>network?.concurrency(threads,scope)||threads,
+          ensurePath:path=>ensureParents(root,path),
           onBytes:bytes=>{credited+=bytes;onBytes(bytes);},
           fetchRange:(start,end,active,etag)=>officialFetch(file.url,{signal:active,fetcher,headers:{'Accept-Encoding':'identity',Range:`bytes=${start}-${end}`,...(etag?{'If-Range':etag}:{})}})});
         return await complete(result,{bytes:file.size,phase:'complete'},true);

@@ -155,8 +155,10 @@ app.whenReady().then(async () => {
   if (smoke) {const name = await importBackground(core.root, join(assets, 'assets/forest-banner.png'), (bytes) => nativeImage.createFromBuffer(bytes));const response = await net.fetch('amber://app/user-background/' + name);if (response.status !== 200 || response.headers.get('Content-Type') !== 'image/png' || (await response.arrayBuffer()).byteLength === 0) throw Error('Background round-trip failed');console.log('AMBER_BACKGROUND_OK');}
   if (smoke) {const sample = "amber-credential-codec-check";if (!safeStorage.isEncryptionAvailable() || (await safeStorage.decryptStringAsync(safeStorage.encryptString(sample))).result !== sample || (await safeStorage.decryptStringAsync(await safeStorage.encryptStringAsync(sample))).result !== sample) throw Error("Credential encryption unavailable");console.log("AMBER_SYSTEM_ENCRYPTION_OK");}
   startup.stage('accounts');
-  const accounts = new Accounts(core.root, { codec: credentialCodec(safeStorage) });await accounts.init();
-  const appUpdates = await new AppUpdates(app.getPath('userData'), app.getVersion()).init();let upgradeBusy = false;
+  const accounts = new Accounts(core.root, { codec: credentialCodec(safeStorage) });
+  const appUpdates = new AppUpdates(app.getPath('userData'), app.getVersion());
+  await Promise.all([accounts.init(), appUpdates.init()]);
+  let upgradeBusy = false;
   function handle(channel, fn) {
     ipcMain.handle(channel, async (event, ...args) => {
       const source = new URL(event.senderFrame.url);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
+import {VERSION} from '../desktop/product.mjs';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {mkdir,mkdtemp,readFile,realpath,rm,writeFile,lstat} from 'node:fs/promises';
@@ -62,7 +63,7 @@ test(PRODUCT_NAME+' fixture: explicit MCIM search, compatibility, dependency met
 test(PRODUCT_NAME+' registered catalogue sends the edition identity',async()=>{
   const engine=new CurseForgeMcim180({fetcher:async(input,{headers})=>{
     assert.equal(new URL(input).origin,namespace);
-    assert.equal(new Headers(headers).get('user-agent'),PRODUCT_NAME+'/1.8.0');
+    assert.equal(new Headers(headers).get('user-agent'),PRODUCT_NAME+'/'+VERSION);
     return Response.json({data:project},{headers:{checked_at:'2026-12-03T00:00:00Z'}});
   }},{now:()=>now});
   assert.deepEqual(await engine.json('curseforge','mods/456789'),{data:project});
@@ -167,7 +168,7 @@ async function automaticFixture(t) {
     const url=new URL(input),headers=new Headers(options.headers);
     assert.equal(options.redirect,'manual');
     assert.equal(options.credentials,'omit');
-    assert.equal(headers.get('user-agent'),PRODUCT_NAME+'/1.8.0');
+    assert.equal(headers.get('user-agent'),PRODUCT_NAME+'/'+VERSION);
     assert.ok(!headers.has('x-api-key')&&!headers.has('authorization')&&!headers.has('cookie'));
     requests.push(url);
     if(url.origin===namespace){
