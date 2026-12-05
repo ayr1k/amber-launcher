@@ -16,6 +16,9 @@ import {takePublicCurseForgeBuildConfig} from './curseforge-public-client-build1
 
 const publicClient=takePublicCurseForgeBuildConfig(process.argv.slice(2));
 const publicBuild=process.argv.includes('--public');
+const linuxStage=process.argv.includes('--linux-stage');
+if(linuxStage&&(!process.argv.includes('--stage-only')||publicBuild))
+  throw Error('Linux staging accepts local test inputs only.');
 const crossWindowsDist=process.platform!=='win32' && !publicBuild ? process.env.AMBER_WINDOWS_ELECTRON_DIST : undefined;
 if(crossWindowsDist){
  await access(join(crossWindowsDist,'electron.exe'));
@@ -45,7 +48,7 @@ for(const edition of editions){
  }catch(e){if(e.code!=='ENOENT')throw e;}
  await mkdir(stage,{recursive:true});
  for(const entry of ['src','desktop','public','build','index.html','vite.config.mjs','LICENSE','THIRD_PARTY_NOTICES.md','RELEASE-ACCEPTANCE.md',testNotes])await cp(join(root,entry),join(stage,entry),{recursive:true,filter:source=>basename(source).toLowerCase()!==curseForgePublicClientFilename});
- await stageJavaVerifier(join(stage,'desktop'),{windows:true});
+ await stageJavaVerifier(join(stage,'desktop'),{windows:!linuxStage});
  await copyFile(join(root,'..','CHANGELOG.md'),join(stage,'CHANGELOG.md'));
  const metadata={...pkg,name:edition==='ambere'?'ambere-launcher':pkg.name,description:name+' Minecraft Java launcher',dependencies:{},devDependencies:{}};
  await writeFile(join(stage,'package.json'),JSON.stringify(metadata,null,2));
@@ -71,7 +74,7 @@ for(const edition of editions){
  if(curseForgeBackend)await writeFile(join(stage,'desktop/curseforge-approved-backend.json'),
   JSON.stringify({apiBase:curseForgeBackend,approvalId:process.env.AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID}),{flag:'wx'});
  await run(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'build','--config',join(stage,'vite.config.mjs')],stage);
- const config={appId:'io.github.ayr1k.'+edition,productName:name,asar:false,npmRebuild:false,electronVersion:pkg.devDependencies.electron,electronDist:crossWindowsDist||join(root,'node_modules/electron/dist'),directories:{output:out,buildResources:join(stage,'build')},files:['desktop/**/*','dist/client/**/*','package.json','LICENSE','THIRD_PARTY_NOTICES.md','!node_modules/**','!desktop/bin/seed-engine-linux-*','!desktop/bin/seed-engine-darwin-*','!desktop/bin/seed-engine-freebsd-*','!**/*.ttf','!dist/client/assets/sodium.png','!dist/client/assets/lithium.png','!dist/client/assets/iris.png','!dist/client/assets/modmenu.png','!dist/client/assets/fabric-api.png'],extraResources:[{from:join(stage,'desktop/plugin-kit/sdk.d.ts'),to:'app/desktop/plugin-kit/sdk.d.ts'}],extraFiles:[{from:join(root,'PLATFORMS-1.3.5.md'),to:'PLATFORMS-1.3.5.md'},{from:join(stage,'CHANGELOG.md'),to:'CHANGELOG.md'},{from:join(stage,'RELEASE-ACCEPTANCE.md'),to:'RELEASE-ACCEPTANCE.md'}],win:{target:[{target:'nsis',arch:['x64']}],executableName:name,icon:join(stage,'build/icon.ico'),signAndEditExecutable:true},nsis:{oneClick:false,perMachine:false,allowElevation:false,allowToChangeInstallationDirectory:true,createDesktopShortcut:true,createStartMenuShortcut:true,shortcutName:name,deleteAppDataOnUninstall:false,runAfterFinish:false,installerLanguages:['zh_CN','en_US'],displayLanguageSelector:true,include:join(stage,'build/installer.nsh'),installerIcon:join(stage,'build/icon.ico'),uninstallerIcon:join(stage,'build/icon.ico'),artifactName:name+'-${version}-Setup-${arch}.exe'}};
+ const config={appId:'io.github.ayr1k.'+edition,productName:name,asar:false,npmRebuild:false,electronVersion:pkg.devDependencies.electron,electronDist:crossWindowsDist||join(root,'node_modules/electron/dist'),directories:{output:out,buildResources:join(stage,'build')},files:['desktop/**/*','dist/client/**/*','package.json','LICENSE','THIRD_PARTY_NOTICES.md','!node_modules/**','!desktop/bin/seed-engine-linux-*','!desktop/bin/seed-engine-darwin-*','!desktop/bin/seed-engine-freebsd-*','!desktop/seed-engine134.c','!desktop/vendor/cubiomes/**/*.{c,h}','!desktop/SystemJavaVerifier.cs','!**/*.ttf','!dist/client/assets/sodium.png','!dist/client/assets/lithium.png','!dist/client/assets/iris.png','!dist/client/assets/modmenu.png','!dist/client/assets/fabric-api.png'],extraResources:[{from:join(stage,'desktop/plugin-kit/sdk.d.ts'),to:'app/desktop/plugin-kit/sdk.d.ts'}],extraFiles:[{from:join(root,'PLATFORMS-1.3.5.md'),to:'PLATFORMS-1.3.5.md'},{from:join(stage,'CHANGELOG.md'),to:'CHANGELOG.md'},{from:join(stage,'RELEASE-ACCEPTANCE.md'),to:'RELEASE-ACCEPTANCE.md'}],win:{target:[{target:'nsis',arch:['x64']}],executableName:name,icon:join(stage,'build/icon.ico'),signAndEditExecutable:true},nsis:{oneClick:false,perMachine:false,allowElevation:false,allowToChangeInstallationDirectory:true,createDesktopShortcut:true,createStartMenuShortcut:true,shortcutName:name,deleteAppDataOnUninstall:false,runAfterFinish:false,installerLanguages:['zh_CN','en_US'],displayLanguageSelector:true,include:join(stage,'build/installer.nsh'),installerIcon:join(stage,'build/icon.ico'),uninstallerIcon:join(stage,'build/icon.ico'),artifactName:name+'-${version}-Setup-${arch}.exe'}};
  if(process.argv.includes('--stage-only'))continue;
  const clientPath=join(stage,'desktop',curseForgePublicClientFilename);
  const bindingPath=join(stage,'desktop','curseforge-public-client-binding180.mjs');

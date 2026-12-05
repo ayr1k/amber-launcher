@@ -22,7 +22,7 @@ function validRange(response,start,end,size,etag){
     (!encoding||encoding==='identity')&&(!etag||response.headers.get('etag')===etag);
 }
 
-export async function segmentedDownload(file,{temporary,signal,network,group,limit,fetchRange,ensurePath,onBytes,verify,meter,sourceOf}){
+export async function segmentedDownload(file,{temporary,signal,network,group,limit,fetchRange,ensurePath,onBytes,checksum,meter,sourceOf}){
   const ranges=segmentRanges(file.size),paths=segmentPaths(temporary),sizes=[];
   for(let i=0;i<paths.length;i++){
     await ensurePath(paths[i]);let size=0;
@@ -72,9 +72,18 @@ export async function segmentedDownload(file,{temporary,signal,network,group,lim
   combined.throwIfAborted();network?.event(file,{phase:'verifying'});
   // Assembly is bounded-memory and cancellable. Only a full hash-verified file
   // can be handed back for atomic publication by the caller.
-  async function* chunks(){for(const path of paths)for await(const chunk of createReadStream(path)){combined.throwIfAborted();yield chunk;}}
-  await pipeline(Readable.from(chunks()),createWriteStream(temporary),{signal:combined});
-  const valid=await verify({...file,path:temporary});combined.throwIfAborted();
+  let assembled=0;
+  async function* chunks(){
+    for(const path of paths)for await(const chunk of createReadStream(path)){
+      combined.throwIfAborted();
+      assembled+=chunk.length;
+      checksum.update(chunk);
+      yield chunk;
+    }
+  }
+  await pipeline(Readable.from(chunks(),{objectMode:false}),createWriteStream(temporary),{signal:combined});
+  const valid=assembled===file.size&&checksum.matches();
+  combined.throwIfAborted();
   if(!valid)throw Object.assign(Error('下载文件校验失败。'),{code:'CHECKSUM'});
   return {cached:false,resumed:sizes.some(n=>n>0),segmented:true};
 }

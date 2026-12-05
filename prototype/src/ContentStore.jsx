@@ -89,7 +89,7 @@ export function ContentStore({ instance, onCreated, onCreate, onLaunch, onTasks,
     return () => {live = false;};
   }, [instance?.id, project?.id, version, projectType, previewRetry, optional, excluded, mcim, provider]);
   async function act(fn) {const gen = generation.current;setBusy(true);setError('');try {await fn(() => gen === generation.current);} catch (e) {if (gen === generation.current) setError(errorText(e));} finally {setBusy(false);}}
-  const catalogRef=useCatalogHeight(tab==='browse'&&!!instance);
+  const catalogRef=useCatalogHeight(embedded&&tab==='browse'&&!!instance, 20);
   if (!instance) return <section className="content-empty"><h1>{translateText("内容下载")}</h1><p>{translateText("先创建实例，再按游戏版本和加载器寻找内容。")}</p>{onCreate && <ControlButton className="button" onClick={onCreate}>{translateText("＋ 创建实例")}</ControlButton>}</section>;
   const blocked = busy || !!pending || !!globalJob || playing || job?.state === 'running';
   const localRows = local.filter((f) => (localType === 'all' || f.type === localType) && (localState === 'all' || localState === 'enabled' && f.enabled && !f.missing || localState === 'disabled' && !f.enabled && !f.missing || localState === 'missing' && f.missing) && (f.title + ' ' + f.relative + ' ' + (f.version || '')).toLowerCase().includes(localQuery.toLowerCase()));

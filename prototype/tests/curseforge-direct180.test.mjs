@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import test from 'node:test';
+import {VERSION} from '../desktop/product.mjs';
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
 import {mkdir, mkdtemp, readFile, readdir, realpath, rm} from 'node:fs/promises';
@@ -47,7 +48,7 @@ async function fixture(t, {changeProject, changeFile, edgeResponse, bytes = payl
     assert.equal(options.credentials,'omit');
     assert.equal(options.cache,'no-store');
     assert.equal(options.referrerPolicy,'no-referrer');
-    assert.ok(headers.get('user-agent').startsWith(REPOSITORY_NAME+'/1.8.0'));
+    assert.ok(headers.get('user-agent').startsWith(REPOSITORY_NAME+'/'+VERSION));
     assert.equal(headers.get('x-api-key'),url.origin===handoff?null:fixtureKey);
     assert.equal(headers.get('cookie'),null);
     assert.equal(headers.get('authorization'),null);

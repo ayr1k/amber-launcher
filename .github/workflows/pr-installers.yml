@@ -54,6 +54,39 @@ jobs:
               stat -c "%n owner=%u:%g mode=%a" /usr/lib/jvm /usr/share
               AMBER_TEST_SYSTEM_JAVA=21 setpriv --reuid="$1" --regid="$2" --clear-groups node --test tests/java-discovery179.test.mjs
             ' qa "$(id -u)" "$(id -g)"
+  linux-installers:
+    if: (github.head_ref || github.ref_name) == 'task/1.8.1-platform-efficiency'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: prototype
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with: {node-version: '24', package-manager-cache: false}
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with: {version: 11.25.0, package_json_file: prototype/package.json}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm package:all --linux-only
+        env:
+          AMBER_TASK_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          AMBER_EVENT_SHA: ${{ github.sha }}
+      - name: Install and run both Debian packages
+        run: bash scripts/qa-linux-deb181.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr-linux-test-installers-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            prototype/releases/*/*.deb
+            prototype/releases/*/*.deb.sha256
+            prototype/releases/*/*.deb.provenance.json
+            prototype/LOCAL-TEST-1.8.1.md
+          retention-days: 30
+          if-no-files-found: error
   installers:
     # The 1.7.6 task explicitly excludes installer uploads.
     if: (github.head_ref || github.ref_name) != 'codex/1.7.6-content-import'
@@ -155,6 +188,7 @@ jobs:
             prototype/releases/*/*.provenance.json
             prototype/LOCAL-TEST-1.7.11.md
             prototype/LOCAL-TEST-1.8.0-rc.1.md
+            prototype/LOCAL-TEST-1.8.1.md
             prototype/review174/link1712/*.png
             prototype/review174/packaged/result.json
             prototype/review174/plugins/result.json

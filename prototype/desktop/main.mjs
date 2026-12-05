@@ -107,9 +107,17 @@ let window,activatePending = false;
 let loaded = false,interfaceReady=false;
 const smokeChannels = new Set();
 function finishSmoke() {if (smoke && loaded && interfaceReady && ['amber:info', 'amber:instances', 'amber:status', 'amber:settings', 'amber:window-state'].every((c) => smokeChannels.has(c))) {console.log('AMBER_DESKTOP_AND_IPC_OK');setTimeout(() => app.quit(), 250);}}
-app.on('second-instance', () => {activatePending = true;if (window&&interfaceReady) {if (window.isMinimized()) window.restore();window.show();window.focus();}});
-if (smoke) setTimeout(() => {console.error('AMBER_SMOKE_TIMEOUT');app.exit(2);}, 20000).unref();
-app.whenReady().then(async () => {
+export function startMain(){
+  app.on('second-instance', () => {activatePending = true;if (window&&interfaceReady) {if (window.isMinimized()) window.restore();window.show();window.focus();}});
+  if (smoke) setTimeout(() => {console.error('AMBER_SMOKE_TIMEOUT');app.exit(2);}, 20000).unref();
+  return initialize().catch(error=>{
+    const message=redact(error?.message||String(error));
+    console.error(message);
+    return startup.fail(Error(message));
+  });
+}
+
+async function initialize(){
   Menu.setApplicationMenu(null);
   protocol.handle('amber', async (request) => {
     const url = new URL(request.url);
@@ -155,8 +163,10 @@ app.whenReady().then(async () => {
   if (smoke) {const name = await importBackground(core.root, join(assets, 'assets/forest-banner.png'), (bytes) => nativeImage.createFromBuffer(bytes));const response = await net.fetch('amber://app/user-background/' + name);if (response.status !== 200 || response.headers.get('Content-Type') !== 'image/png' || (await response.arrayBuffer()).byteLength === 0) throw Error('Background round-trip failed');console.log('AMBER_BACKGROUND_OK');}
   if (smoke) {const sample = "amber-credential-codec-check";if (!safeStorage.isEncryptionAvailable() || (await safeStorage.decryptStringAsync(safeStorage.encryptString(sample))).result !== sample || (await safeStorage.decryptStringAsync(await safeStorage.encryptStringAsync(sample))).result !== sample) throw Error("Credential encryption unavailable");console.log("AMBER_SYSTEM_ENCRYPTION_OK");}
   startup.stage('accounts');
-  const accounts = new Accounts(core.root, { codec: credentialCodec(safeStorage) });await accounts.init();
-  const appUpdates = await new AppUpdates(app.getPath('userData'), app.getVersion()).init();let upgradeBusy = false;
+  const accounts = new Accounts(core.root, { codec: credentialCodec(safeStorage) });
+  const appUpdates = new AppUpdates(app.getPath('userData'), app.getVersion());
+  await Promise.all([accounts.init(), appUpdates.init()]);
+  let upgradeBusy = false;
   function handle(channel, fn) {
     ipcMain.handle(channel, async (event, ...args) => {
       const source = new URL(event.senderFrame.url);
@@ -786,4 +796,4 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
    .catch(e=>{if(e.code!=='ENOENT')console.error('Plugin startup:',redact(e.message));});
   app.on('window-all-closed', () => {if (process.platform !== 'darwin') app.quit();});
   app.on('activate', () => {restoreWindow();if (!BrowserWindow.getAllWindows().length) createWindow().catch(e=>console.error(redact(e.message)));});
-}).catch((error) => {console.error(redact(error?.message || String(error)));startup.fail(Error(redact(error?.message||String(error))));});
+}
