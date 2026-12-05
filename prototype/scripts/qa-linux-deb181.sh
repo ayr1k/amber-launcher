@@ -45,12 +45,22 @@ for product in AMBER AmberE; do
   fi
   curl --fail --silent --show-error --location --retry 2 --output "$legacy" "https://github.com/ayr1k/$repo/releases/download/v1.7.12/$(basename "$legacy")"
   printf '%s  %s\n' "$sha" "$legacy" | sha256sum -c
-  sudo apt-get install -y --no-install-recommends --allow-downgrades "$legacy"
+  # The archived 1.7.12 tar uses PAX headers and omits parent entries. Keep
+  # its verified files and package metadata in a dpkg-compatible upgrade fixture.
+  legacy_tree="$tmp/$launcher-legacy-tree"
+  mkdir -p "$legacy_tree"
+  dpkg-deb --control "$legacy" "$legacy_tree/DEBIAN"
+  dpkg-deb --fsys-tarfile "$legacy" | tar -xpf - --no-same-owner -C "$legacy_tree"
+  legacy_fixture="$tmp/$product-1.7.12-linux-x64-fixture.deb"
+  dpkg-deb --root-owner-group -Zgzip --build "$legacy_tree" "$legacy_fixture"
+  sudo apt-get install -y --no-install-recommends --allow-downgrades "$legacy_fixture"
+  [[ "$(dpkg-query -W -f='${Version}' "$launcher")" == '1.7.12' ]]
   storage="$tmp/$launcher-upgrade"
   smoke "$launcher" "$storage" "$tmp/$launcher-legacy.log"
   cp "$storage/storage.json" "$tmp/$launcher-storage.json"
   printf 'legacy-user-data\n' > "$storage/data/upgrade-sentinel"
   sudo apt-get install -y --no-install-recommends "$package"
+  [[ "$(dpkg-query -W -f='${Version}' "$launcher")" == "$version" ]]
   cmp "$tmp/$launcher-storage.json" "$storage/storage.json"
   smoke "$launcher" "$storage" "$tmp/$launcher-upgraded.log"
   cmp "$tmp/$launcher-storage.json" "$storage/storage.json"
