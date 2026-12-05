@@ -107,9 +107,17 @@ let window,activatePending = false;
 let loaded = false,interfaceReady=false;
 const smokeChannels = new Set();
 function finishSmoke() {if (smoke && loaded && interfaceReady && ['amber:info', 'amber:instances', 'amber:status', 'amber:settings', 'amber:window-state'].every((c) => smokeChannels.has(c))) {console.log('AMBER_DESKTOP_AND_IPC_OK');setTimeout(() => app.quit(), 250);}}
-app.on('second-instance', () => {activatePending = true;if (window&&interfaceReady) {if (window.isMinimized()) window.restore();window.show();window.focus();}});
-if (smoke) setTimeout(() => {console.error('AMBER_SMOKE_TIMEOUT');app.exit(2);}, 20000).unref();
-app.whenReady().then(async () => {
+export function startMain(){
+  app.on('second-instance', () => {activatePending = true;if (window&&interfaceReady) {if (window.isMinimized()) window.restore();window.show();window.focus();}});
+  if (smoke) setTimeout(() => {console.error('AMBER_SMOKE_TIMEOUT');app.exit(2);}, 20000).unref();
+  return initialize().catch(error=>{
+    const message=redact(error?.message||String(error));
+    console.error(message);
+    return startup.fail(Error(message));
+  });
+}
+
+async function initialize(){
   Menu.setApplicationMenu(null);
   protocol.handle('amber', async (request) => {
     const url = new URL(request.url);
@@ -788,4 +796,4 @@ handle('amber:privacy-info', () => ({ accounts: join(core.root, 'accounts.json')
    .catch(e=>{if(e.code!=='ENOENT')console.error('Plugin startup:',redact(e.message));});
   app.on('window-all-closed', () => {if (process.platform !== 'darwin') app.quit();});
   app.on('activate', () => {restoreWindow();if (!BrowserWindow.getAllWindows().length) createWindow().catch(e=>console.error(redact(e.message)));});
-}).catch((error) => {console.error(redact(error?.message || String(error)));startup.fail(Error(redact(error?.message||String(error))));});
+}
