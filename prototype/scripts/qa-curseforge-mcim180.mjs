@@ -305,19 +305,27 @@ async function scanDefaultInstallation(executablePath) {
   return desktop;
 }
 
-async function installDirectFromContent(page,sample) {
+async function installDirectFromContent(page,sample,product) {
+  phase = product + " enter direct catalog search text";
   await page.locator('.store-search input').fill(sample.title);
+  phase = product + " open content-platform picker";
   await page.getByRole('combobox',{name:/^Content platform/}).click();
+  phase = product + " select official CurseForge provider";
   await page.getByRole('option',{name:'CurseForge',exact:true}).click();
   const hit = page.locator('.store-results article').filter({has:page.getByRole('heading',{name:sample.title,exact:true})});
+  phase = product + " open compatible file list from search result";
   await hit.locator('button.secondary').click();
+  phase = product + " wait for selected project details";
   await page.locator('.project-detail').getByRole('heading',{name:sample.title,exact:false}).waitFor();
+  phase = product + " read selected compatible file version";
   const picker = page.locator('.project-detail .native-section .select-trigger');
   if (!(await picker.innerText()).includes(sample.versionTitle)) {
+    phase = product + " choose the qualified file version";
     await picker.click();
     await page.locator('.project-detail .select-popup:popover-open [role=option]').filter({hasText:sample.versionTitle}).click();
   }
   assert.ok((await picker.innerText()).includes(sample.versionTitle));
+  phase = product + " start installation from the displayed plan";
   await page.getByRole('button',{name:'Install selected content and dependencies',exact:true}).click();
 }
 
@@ -359,7 +367,7 @@ async function verifyDirectInstall(temp,appData,product,executable,sample,fixtur
 
   await useProfile(temp,product,executable,'direct',async ({app,page,id,directory}) => {
     phase = product + ' search, select compatible file and install in the content UI';
-    await installDirectFromContent(page,sample);
+    await installDirectFromContent(page,sample,product);
     phase = product + ' verify transaction and installed bytes';
     const installedPath = await waitForCommit(page,id,directory,'content',selected,sample);
     await verifyBytes(installedPath);
