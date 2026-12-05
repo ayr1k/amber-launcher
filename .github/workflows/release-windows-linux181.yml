@@ -44,7 +44,6 @@ jobs:
         working-directory: prototype
     env:
       AMBER_DIRECT_RELEASE_PLATFORM: ${{ matrix.platform }}
-      AMBER_TEST_RUNNER: ${{ runner.environment }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -90,12 +89,16 @@ jobs:
         run: node scripts/stage-release181.mjs --snapshot
       - name: Verify both installed Windows clients with AMBER services unavailable
         if: matrix.platform == 'win32'
+        env:
+          AMBER_TEST_RUNNER: ${{ runner.environment }}
         run: node scripts/qa-curseforge-mcim180.mjs --protected-direct
       - name: Verify both Linux installations and upgrades
         if: matrix.platform == 'linux'
         run: bash scripts/qa-linux-deb181.sh
       - name: Verify both installed Linux clients with AMBER services unavailable
         if: matrix.platform == 'linux'
+        env:
+          AMBER_TEST_RUNNER: ${{ runner.environment }}
         run: bash scripts/qa-linux-curseforge181.sh
       - name: Stage exact accepted installers in the two release drafts
         env:
