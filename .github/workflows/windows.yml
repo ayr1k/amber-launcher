@@ -86,7 +86,7 @@ jobs:
         env:
           AMBER_QA_OUTPUT: ${{ runner.temp }}/amber-packaged-smoke
       - name: Upload local acceptance installers and provenance
-        if: github.event_name == 'pull_request' && github.head_ref != 'codex/1.7.6-content-import' && github.head_ref != 'codex/windows-release-draft-handoff-180'
+        if: github.event_name == 'pull_request' && github.head_ref != 'codex/1.7.6-content-import' && github.head_ref != 'codex/windows-release-draft-handoff-180' && github.head_ref != 'codex/windows-180-draft-recovery'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: amber-acceptance-${{ github.event.pull_request.head.sha }}
