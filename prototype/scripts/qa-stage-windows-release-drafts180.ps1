@@ -11,11 +11,24 @@ $env:GITHUB_REF = 'refs/heads/main'
 $env:GITHUB_SHA = 'a' * 40
 $env:GITHUB_RUN_ID = '12345'
 $env:AMBER_RELEASE_SOURCE_SHA = $env:GITHUB_SHA
+$env:AMBER_RELEASE_WORKFLOW_SHA = $env:GITHUB_SHA
+$env:AMBER_RECOVER_DRAFT = 'false'
 $env:AMBERE_RELEASE_SOURCE_SHA = 'b' * 40
 $env:AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID = 'offline-fixture-only'
 $env:RUNNER_TEMP = $scratch
 $global:amberDraftQaState = @{}
 
+
+function ConvertTo-FixtureResponse {
+    param($Value)
+    ConvertTo-Json -InputObject $Value -Depth 8 | ConvertFrom-Json -NoEnumerate
+}
+
+function Throw-FixtureHttpStatus {
+    param([Net.HttpStatusCode]$Code)
+    $response = [Net.Http.HttpResponseMessage]::new($Code)
+    throw [Microsoft.PowerShell.Commands.HttpResponseException]::new('Fixture HTTP status', $response)
+}
 
 function Invoke-RestMethod {
     param([uri]$Uri, [hashtable]$Headers, [int]$MaximumRedirection, [int]$TimeoutSec, [string]$ErrorAction,
@@ -56,8 +69,8 @@ function Invoke-RestMethod {
         if ($state.createsTag -ceq $repo) {
             $state.refs[$repo] = @{ ref = 'refs/tags/v1.8.0-windows'; object = @{ type = 'commit'; sha = $target.sha } }
         }
-        if ($state.suppressCreateResponse -ceq $repo) { return }
-        return $new
+        if ($state.suppressCreateResponse -ceq $repo) { Throw-FixtureHttpStatus Conflict }
+        return ConvertTo-FixtureResponse $new
     }
     if ($Method) { throw 'Unexpected mutation' }
     switch ($path) {
@@ -78,10 +91,18 @@ function Invoke-RestMethod {
                 return ,@(1..100 | ForEach-Object { @{ tag_name = "v0.0.$_" } })
             }
             if ($Uri.Query -cnotmatch '^\?per_page=100&page=[12]$') { throw 'Invalid pagination' }
-            return ,@($state.drafts[$repo])
+            if ($state.hideFromList -ceq $repo) { return ConvertTo-FixtureResponse @() }
+            return ConvertTo-FixtureResponse @($state.drafts[$repo])
         }
-        $releasePath { return $draft }
-        "$releasePath/assets" { return ,@($state.inventory[$repo]) }
+        $releasePath {
+            if ($state.delayNewRead -ceq $repo -and $draft -and !$state.sawAbsentRead) {
+                $state.sawAbsentRead = $true
+                Throw-FixtureHttpStatus NotFound
+            }
+            if (!$draft) { Throw-FixtureHttpStatus NotFound }
+            return ConvertTo-FixtureResponse $draft
+        }
+        "$releasePath/assets" { return ConvertTo-FixtureResponse @($state.inventory[$repo]) }
         '/git/ref/tags/v1.8.0-windows' { return $state.refs[$repo] }
         '/git/ref/tags/v1.8.0' { return $state.numericRefs[$repo] }
         default { throw 'Unexpected API request' }
@@ -173,14 +194,44 @@ try {
     $state.wrongResponseRepo = $null
 
     $state.paginate = $ambe
-    $state.suppressCreateResponse = $ambe
+    $state.hideFromList = $ambe
+    $state.delayNewRead = $ambe
     Assert-Stage -Creates 2 -Writes 4
+    if (!$state.sawAbsentRead) { throw 'Expected a delayed per-ID draft read' }
+    $state.hideFromList = $null
+    Assert-Stage
+    $state.inventory[$ambe] = @($state.inventory[$ambe][0])
+    Assert-Stage -Writes 1
     Assert-Stage
     $state.inventory[$ambe][0].digest = 'sha256:' + ('0' * 64)
     Assert-Stage -ExpectedFailure 'Conflicting draft asset AmberE-1.8.0-Setup-x64.exe'
     $state.inventory[$ambe] = @()
     $state.corruptUpload = $true
     Assert-Stage -Writes 1 -ExpectedFailure 'Conflicting draft asset AmberE-1.8.0-Setup-x64.exe'
+    $state.inventory[$amber] = @()
+    $state.inventory[$ambe] = @()
+    $state.corruptUpload = $false
+    $state.targets[$amber].id = 469961866
+    $state.targets[$amber].sha = '77aaea1eb5d1ccb9f5d44f12c5931c5b18a70fc6'
+    $state.targets[$ambe].sha = '633253399b55f8a6e596711f3f27d2a6898c3400'
+    $state.hideFromList = $amber
+    $state.drafts[$amber][0].id = 469961866
+    $state.drafts[$amber][0].url = "https://api.github.com/repos/$amber/releases/469961866"
+    $state.drafts[$amber][0].target_commitish = $state.targets[$amber].sha
+    $state.drafts.Remove($ambe)
+    $env:AMBER_RECOVER_DRAFT = 'true'
+    Assert-Stage -ExpectedFailure 'The recovery must use the original two draft sources'
+    $env:AMBER_RELEASE_SOURCE_SHA = $state.targets[$amber].sha
+    $env:AMBERE_RELEASE_SOURCE_SHA = $state.targets[$ambe].sha
+    foreach ($product in @('AMBER','AmberE')) {
+        $path = "releases/1.8.0/$product-1.8.0-Setup-x64.exe.provenance.json"
+        $provenance = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json
+        $provenance.commit = $env:AMBER_RELEASE_SOURCE_SHA
+        $provenance | ConvertTo-Json | Set-Content -LiteralPath $path
+    }
+    $state.suppressCreateResponse = $ambe
+    Assert-Stage -Creates 1 -Writes 4
+    Assert-Stage
     Add-Content -LiteralPath 'releases/1.8.0/AMBER-1.8.0-Setup-x64.exe' -Value 'changed'
     Assert-Stage -ExpectedFailure 'Setup differs from the tested batch for AMBER'
     'DRAFT_HANDOFF_FIXTURE_OK'

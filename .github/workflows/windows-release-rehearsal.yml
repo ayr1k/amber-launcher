@@ -36,6 +36,25 @@ jobs:
         timeout-minutes: 2
         shell: pwsh
         run: ./scripts/qa-stage-windows-release-drafts180.ps1
+      - name: Verify the pinned build-to-acceptance checkout switch
+        if: github.head_ref == 'codex/windows-180-draft-recovery'
+        timeout-minutes: 2
+        shell: pwsh
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $releaseSource = '77aaea1eb5d1ccb9f5d44f12c5931c5b18a70fc6'
+          git fetch --no-tags --depth=1 origin $releaseSource
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned build checkout is unavailable' }
+          git switch --detach $releaseSource
+          if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -cne $releaseSource) { throw 'Wrong product checkout' }
+          New-Item -ItemType Directory -Path releases/1.8.0 -Force | Out-Null
+          'draft recovery checkout fixture' | Set-Content -LiteralPath releases/1.8.0/recovery-checkout-fixture.txt
+          $before = (Get-FileHash -LiteralPath releases/1.8.0/recovery-checkout-fixture.txt).Hash
+          git switch --detach $env:CANDIDATE_SHA
+          if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -cne $env:CANDIDATE_SHA) { throw 'Wrong acceptance checkout' }
+          if ((Get-FileHash -LiteralPath releases/1.8.0/recovery-checkout-fixture.txt).Hash -cne $before) { throw 'Checkout changed staged bytes' }
+          if (git status --porcelain) { throw 'Acceptance checkout is dirty' }
       - name: Install locked Windows dependencies
         timeout-minutes: 5
         shell: pwsh

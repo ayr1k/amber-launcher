@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 
 if ($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
     $env:GITHUB_REPOSITORY -cne 'ayr1k/amber-launcher' -or $env:GITHUB_REF -cne 'refs/heads/main' -or
-    $env:GITHUB_SHA -cnotmatch '^[a-f0-9]{40}$' -or $env:GITHUB_SHA -cne $env:AMBER_RELEASE_SOURCE_SHA -or
+    $env:GITHUB_SHA -cnotmatch '^[a-f0-9]{40}$' -or $env:GITHUB_SHA -cne $env:AMBER_RELEASE_WORKFLOW_SHA -or
     $env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]*$') {
     throw 'Draft staging requires the reviewed main workflow run'
 }
@@ -14,12 +14,23 @@ if ([string]::IsNullOrWhiteSpace($env:AMBER_RELEASE_DRAFT_TOKEN) -or
     throw 'Protected draft writer and reviewed acceptance record are required'
 }
 
+$releaseSource = $env:AMBER_RELEASE_SOURCE_SHA
+$resume = $env:AMBER_RECOVER_DRAFT -ceq 'true'
+if ($resume) {
+    if ($releaseSource -cne '77aaea1eb5d1ccb9f5d44f12c5931c5b18a70fc6' -or
+        $env:AMBERE_RELEASE_SOURCE_SHA -cne '633253399b55f8a6e596711f3f27d2a6898c3400') {
+        throw 'The recovery must use the original two draft sources'
+    }
+} elseif ($releaseSource -cne $env:GITHUB_SHA) {
+    throw 'The build source does not match the reviewed workflow'
+}
+
 $version = (Get-Content -Raw -LiteralPath package.json | ConvertFrom-Json).version
 if ($version -cne '1.8.0') { throw 'This draft inventory requires version 1.8.0' }
 $tag = "v$version-windows"
 $runUrl = "https://github.com/ayr1k/amber-launcher/actions/runs/$env:GITHUB_RUN_ID"
 $targets = @(
-    @{ product = 'AMBER'; repo = 'ayr1k/amber-launcher'; target = $env:GITHUB_SHA },
+    @{ product = 'AMBER'; repo = 'ayr1k/amber-launcher'; target = $releaseSource },
     @{ product = 'AmberE'; repo = 'ayr1k/AmberE'; target = $env:AMBERE_RELEASE_SOURCE_SHA }
 )
 foreach ($target in $targets) {
@@ -102,6 +113,25 @@ function Find-Draft {
     return $matches[0]
 }
 
+function Read-PinnedDraft {
+    param($Target, $Id, [switch]$AllowNotVisibleImmediately)
+    if ([string]$Id -cnotmatch '^[1-9][0-9]{0,18}$') {
+        throw "Invalid draft ID for $($Target.repo)"
+    }
+    $path = "https://api.github.com/repos/$($Target.repo)/releases/$Id"
+    $attempts = if ($AllowNotVisibleImmediately) { 4 } else { 1 }
+    for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+        $draft = Invoke-DraftRequest $path -AllowMissing:$AllowNotVisibleImmediately
+        if ($draft) {
+            Assert-DraftIdentity $Target $draft
+            if ($draft.id -ne $Id) { throw "Draft ID changed for $($Target.repo)" }
+            return $draft
+        }
+        if ($attempt -lt $attempts) { Start-Sleep -Seconds $attempt }
+    }
+    throw "Pinned draft is not readable by ID for $($Target.repo)"
+}
+
 function New-PinnedDraft {
     param($Target)
     $path = "https://api.github.com/repos/$($Target.repo)"
@@ -115,10 +145,14 @@ Windows x64 正式版。Windows 1.7.12 用户请从[官网下载页](https://amb
         body = $notes; draft = $true; prerelease = $false; make_latest = 'false'; generate_release_notes = $false
     } | ConvertTo-Json -Compress
     $created = Invoke-DraftRequest "$path/releases" -JsonBody $body -AllowConflict
-    if ($created) { Assert-DraftIdentity $Target $created }
+    if ($created) {
+        Assert-DraftIdentity $Target $created
+        # GitHub can return the created object before it appears in the Release listing.
+        return Read-PinnedDraft $Target $created.id -AllowNotVisibleImmediately
+    }
     # Resolve a conflict by rereading the exact tag. A second POST is never sent here.
     $draft = Find-Draft $Target
-    if (!$draft -or ($created -and $draft.id -ne $created.id)) {
+    if (!$draft) {
         throw "Pinned draft creation could not be confirmed for $($Target.repo)"
     }
     return $draft
@@ -130,9 +164,7 @@ function Assert-Draft {
     if ((Assert-TagState $Target) -ne $Target.tagWasPresent) {
         throw "Unexpected tag change while staging $($Target.repo)"
     }
-    $draft = Invoke-DraftRequest "$path/releases/$($Target.id)"
-    Assert-DraftIdentity $Target $draft
-    if ($draft.id -ne $Target.id) { throw "Draft ID changed for $($Target.repo)" }
+    $null = Read-PinnedDraft $Target $Target.id
     $assets = @(Invoke-DraftRequest "$path/releases/$($Target.id)/assets?per_page=100")
     if ($assets.Count -ge 100) { throw "Unreviewed asset listing for $($Target.repo)" }
     return $assets
@@ -172,7 +204,7 @@ $plans = foreach ($target in $targets) {
     $provenance = Get-LocalAsset "$($setup.name).provenance.json"
     $source = Get-Content -Raw -LiteralPath $provenance.path | ConvertFrom-Json
     if ($source.product -cne $target.product -or $source.version -cne $version -or $source.dirty -ne $false -or
-        $source.commit -cne $env:GITHUB_SHA -or $source.channel -cne 'public' -or $source.workflow -cne $runUrl -or
+        $source.commit -cne $releaseSource -or $source.channel -cne 'public' -or $source.workflow -cne $runUrl -or
         $source.curseForgePublicClientApproval -cne $env:AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID) {
         throw "Unexpected Setup provenance for $($target.product)"
     }
@@ -209,6 +241,11 @@ foreach ($plan in $plans) {
     }
     $target.tagWasPresent = Assert-TagState $target
     $draft = Find-Draft $target
+    if ($resume -and $target.product -ceq 'AMBER') {
+        $knownId = 469961866
+        if ($draft -and $draft.id -ne $knownId) { throw 'The existing AMBER release is a different draft' }
+        $draft = Read-PinnedDraft $target $knownId
+    }
     if ($draft) {
         $target.id = $draft.id
         $assets = @(Assert-Draft $target)

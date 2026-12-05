@@ -15,12 +15,19 @@ on:
         description: Create or reuse exact Windows release drafts and upload the tested Setup pair
         type: boolean
         default: false
+      recover_amber_draft:
+        description: Rebuild the release source pinned by the empty AMBER draft from run 47468130843
+        type: boolean
+        default: false
       ambere_release_source_sha:
         description: Reviewed AmberE source-projection commit
         type: string
 
 permissions:
   contents: read
+
+env:
+  AMBER_RELEASE_BUILD_SHA: ${{ inputs.recover_amber_draft && '77aaea1eb5d1ccb9f5d44f12c5931c5b18a70fc6' || inputs.source_sha }}
 
 concurrency:
   group: windows-release-acceptance-${{ github.repository }}
@@ -49,6 +56,27 @@ jobs:
           AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
         run: node scripts/curseforge-public-release180.mjs
 
+      - name: Verify that draft recovery retains the reviewed product source
+        if: ${{ inputs.recover_amber_draft }}
+        shell: bash
+        env:
+          STAGING_ENABLED: ${{ inputs.stage_windows_drafts }}
+          AMBERE_SOURCE: ${{ inputs.ambere_release_source_sha }}
+        run: |
+          if [[ "$STAGING_ENABLED" != true || "$AMBERE_SOURCE" != 633253399b55f8a6e596711f3f27d2a6898c3400 ]]; then
+            echo 'The recovery must use the original two draft sources.' >&2
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 origin "$AMBER_RELEASE_BUILD_SHA"
+          changed=$(git diff --name-only "$AMBER_RELEASE_BUILD_SHA" "$GITHUB_SHA")
+          while IFS= read -r path; do
+            case "$path" in
+              ''|.github/workflows/curseforge-public-direct-build.yml|.github/workflows/windows-release-rehearsal.yml|.github/workflows/windows.yml|.github/workflows/pr-installers.yml) ;;
+              docs/RELEASE-BUILD.md|prototype/scripts/stage-windows-release-drafts180.ps1|prototype/scripts/qa-stage-windows-release-drafts180.ps1|prototype/scripts/qa-curseforge-mcim180.mjs) ;;
+              *) echo 'The recovery commit changes files outside the draft workflow.' >&2; exit 1 ;;
+            esac
+          done <<< "$changed"
+
   build:
     if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main' && github.ref_type == 'branch' }}
     needs: preflight
@@ -67,6 +95,16 @@ jobs:
         with:
           node-version: '24.22.3'
           package-manager-cache: false
+      - name: Recheck reviewed SHA and protection after approval
+        env:
+          EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
+          AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
+        run: node scripts/curseforge-public-release180.mjs
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: ${{ inputs.recover_amber_draft }}
+        with:
+          ref: ${{ env.AMBER_RELEASE_BUILD_SHA }}
+          persist-credentials: false
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
         with:
           version: '11.25.0'
@@ -87,16 +125,11 @@ jobs:
         timeout-minutes: 5
         shell: pwsh
         run: ./scripts/windows-verification-stage180.ps1 checks
-      - name: Recheck reviewed SHA and protection after approval
-        env:
-          EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
-          AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
-        run: node scripts/curseforge-public-release180.mjs
       - name: Package both Windows editions
         timeout-minutes: 10
         shell: pwsh
         env:
-          AMBER_TASK_HEAD: ${{ github.sha }}
+          AMBER_TASK_HEAD: ${{ env.AMBER_RELEASE_BUILD_SHA }}
           AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
           AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL }}
           AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING }}
@@ -105,11 +138,18 @@ jobs:
         timeout-minutes: 2
         shell: pwsh
         run: ./scripts/windows-verification-stage180.ps1 snapshot
+      - name: Restore the reviewed workflow checkout for acceptance and upload
+        if: ${{ inputs.recover_amber_draft }}
+        shell: pwsh
+        run: |
+          git switch --detach $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Could not restore the reviewed workflow checkout' }
       - name: Verify both installed Windows editions against official CurseForge
         timeout-minutes: 8
         shell: pwsh
         env:
-          AMBER_TASK_HEAD: ${{ github.sha }}
+          AMBER_TASK_HEAD: ${{ env.AMBER_RELEASE_BUILD_SHA }}
+          AMBER_RECOVER_DRAFT: ${{ inputs.recover_amber_draft }}
           AMBER_TEST_RUNNER: ${{ runner.environment }}
           EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
           AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
@@ -124,7 +164,9 @@ jobs:
         shell: pwsh
         env:
           AMBER_RELEASE_DRAFT_TOKEN: ${{ secrets.AMBER_RELEASE_DRAFT_TOKEN }}
-          AMBER_RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
+          AMBER_RELEASE_WORKFLOW_SHA: ${{ inputs.source_sha }}
+          AMBER_RELEASE_SOURCE_SHA: ${{ env.AMBER_RELEASE_BUILD_SHA }}
+          AMBER_RECOVER_DRAFT: ${{ inputs.recover_amber_draft }}
           AMBERE_RELEASE_SOURCE_SHA: ${{ inputs.ambere_release_source_sha }}
           AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID: ${{ inputs.approval_id }}
         run: ./scripts/stage-windows-release-drafts180.ps1

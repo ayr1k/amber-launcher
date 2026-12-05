@@ -503,7 +503,10 @@ async function directSetup(live) {
   if (live) {
     const git = async (...args) => (await run('git',args,{env:allowedEnvironment(),windowsHide:true,timeout:10000})).stdout.trim();
     const sha = assertReviewedDirectRelease(process.env,await git('rev-parse','HEAD'),Boolean(await git('status','--porcelain')));
-    assert.equal(sha,process.env.AMBER_TASK_HEAD);
+    const productSha = process.env.AMBER_RECOVER_DRAFT === 'true'
+      ? '77aaea1eb5d1ccb9f5d44f12c5931c5b18a70fc6'
+      : sha;
+    assert.equal(productSha,process.env.AMBER_TASK_HEAD);
   }
   const edition = process.argv.find(arg=>arg.startsWith('--direct-edition='))?.split('=')[1];
   if (edition) {

@@ -145,7 +145,7 @@ jobs:
           $revision = git rev-parse HEAD
           Set-Content -Encoding utf8 "releases/$version/TEST-REVISION.txt" "Commit: $revision`nChannel: local test (not a formal release)`nArtifacts: AMBER and AmberE Windows x64 installers`nSHA-256: see each installer's .sha256 file"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.head_ref != 'codex/windows-release-draft-handoff-180'
+        if: github.head_ref != 'codex/windows-release-draft-handoff-180' && github.head_ref != 'codex/windows-180-draft-recovery'
         with:
           name: pr-test-installers-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
