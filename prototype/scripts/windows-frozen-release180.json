@@ -1,0 +1,73 @@
+{
+  "tag": "v1.8.0-windows",
+  "legacyTag": "v1.7.12",
+  "acceptedRun": 47470979336,
+  "targets": [
+    {
+      "product": "AMBER",
+      "repo": "ayr1k/amber-launcher",
+      "id": 469961866,
+      "oldLatest": 465420206,
+      "sha": "77aaea1eb5d1ccb9f5d44f12c5931c5b18a70fc6",
+      "assets": [
+        {
+          "id": 835027782,
+          "name": "AMBER-1.8.0-Setup-x64.exe",
+          "size": 153958900,
+          "digest": "sha256:9c1e193d27b45980d7c5033045550336fc27bf7e443a80e8b829e95bf72d6a88"
+        },
+        {
+          "id": 835028141,
+          "name": "AMBER-1.8.0-Setup-x64.exe.provenance.json",
+          "size": 432,
+          "digest": "sha256:0db29523a6c8b6c34ece0a2a29bfbbe51a9c3b54bf8df1af01d42d1ebe9915ab"
+        },
+        {
+          "id": 835033173,
+          "name": "AMBER-1.8.0-source.zip",
+          "size": 60538883,
+          "digest": "sha256:1d679a6df2c1e55472b4061ee0793e1182007379267718928421398911df40a7"
+        },
+        {
+          "id": 835033744,
+          "name": "SHA256SUMS.txt",
+          "size": 289,
+          "digest": "sha256:a6756aeaa11d0ad55529babbb466a254ab6cb8709d2b6d4551382d795746ef8c"
+        }
+      ]
+    },
+    {
+      "product": "AmberE",
+      "repo": "ayr1k/AmberE",
+      "id": 469976016,
+      "oldLatest": 465420765,
+      "sha": "633253399b55f8a6e596711f3f27d2a6898c3400",
+      "assets": [
+        {
+          "id": 835028237,
+          "name": "AmberE-1.8.0-Setup-x64.exe",
+          "size": 153953834,
+          "digest": "sha256:f3457b88e4938172fc31e83cd051afb2ecc8ac4a94037fe8756a422197c22326"
+        },
+        {
+          "id": 835028606,
+          "name": "AmberE-1.8.0-Setup-x64.exe.provenance.json",
+          "size": 433,
+          "digest": "sha256:019596bcd2589eea5c252fe6312f93207f81cc2510408e8a23ae87677628fe03"
+        },
+        {
+          "id": 835034106,
+          "name": "AmberE-1.8.0-source.zip",
+          "size": 60364472,
+          "digest": "sha256:325456e96e62c95e1baedcbce9921855be56f783246eff7080d0620e7ca82392"
+        },
+        {
+          "id": 835034819,
+          "name": "SHA256SUMS.txt",
+          "size": 292,
+          "digest": "sha256:313c9a89916fe50b5b3405a1986b991786d706a0de2b45ebeadb57f1b8d27a43"
+        }
+      ]
+    }
+  ]
+}

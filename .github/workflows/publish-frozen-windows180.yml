@@ -1,0 +1,56 @@
+name: Publish frozen Windows 1.8.0 releases
+run-name: Publish verified Windows 1.8.0 pair at ${{ github.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed main commit for the publisher
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-acceptance-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main' && github.ref_type == 'branch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Confirm the reviewed main commit, protection and anonymous Release state
+        env:
+          EXPECTED_WORKFLOW_SHA: ${{ inputs.source_sha }}
+        run: node prototype/scripts/publish-frozen-windows180.mjs preflight
+
+  publish:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ayr1k/amber-launcher' && github.ref == 'refs/heads/main' && github.ref_type == 'branch' }}
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: amber-release-build
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Publish only the pinned drafts and verify anonymous tags and Latest
+        env:
+          EXPECTED_WORKFLOW_SHA: ${{ inputs.source_sha }}
+          AMBER_RELEASE_DRAFT_TOKEN: ${{ secrets.AMBER_RELEASE_DRAFT_TOKEN }}
+        run: node prototype/scripts/publish-frozen-windows180.mjs publish
