@@ -72,7 +72,7 @@ for name in ['AMBER','AmberE']:
  debname=name.lower();control=f'Package: {debname}\nVersion: {version}\nArchitecture: amd64\nMaintainer: AMBER contributors\nSection: games\nPriority: optional\nDepends: libgtk-3-0 | libgtk-3-0t64, libnss3, libasound2 | libasound2t64, libgbm1, libxss1, libxtst6, libsecret-1-0\nDescription: {name} Minecraft launcher (unsigned)\n'
  ctl=io.BytesIO();data=io.BytesIO()
  with tarfile.open(fileobj=ctl,mode='w:gz') as t:tar_entry(t,'./control',control.encode())
- with tarfile.open(fileobj=data,mode='w:xz',preset=3) as t:
+ with tarfile.open(fileobj=data,mode='w:xz',format=tarfile.GNU_FORMAT,preset=3) as t:
   add=deb_tree(t)
   with runtime('linux-x64') as src:
    for info in src.infolist():
