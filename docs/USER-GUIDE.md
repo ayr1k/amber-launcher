@@ -2,13 +2,15 @@
 
 [简体中文](zh-CN/USER-GUIDE.md)
 
+**Get AMBER.** Install [1.8.0 Setup for Windows x64](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe). On Windows 1.7.12, run this installer once to upgrade. macOS, Linux and experimental FreeBSD downloads remain on the [1.7.12 release](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12). See the [platform download page](https://ayr1k.github.io/#/download).
+
 **First run:** choose a language and game-data location. AMBER directs you to Accounts to verify official Minecraft Java eligibility; you can skip this step to manage instances but cannot launch without eligibility. AmberE can create an offline identity immediately and also supports third-party accounts. It has no Microsoft sign-in. The editions use separate data directories. Minecraft API access for AMBER has been approved. Launch continues to verify eligibility. Approval is not an endorsement by Mojang or Microsoft.
 
 **AMBER account eligibility:** Microsoft and linked third-party launches verify the official account online. After successful verification you may explicitly create an offline identity with the official UUID and an editable offline name. Its encrypted eligibility cache lasts at most seven days, does not renew offline, and is invalidated by a detected clock rollback or subsequent definitive authorization/ownership denial. Removing the linked owner blocks use. Legacy unverified offline accounts remain listed but cannot launch; existing instances and saves remain intact. This cache policy is not approval from Mojang. See [testing and limitations](TESTING.md).
 
 **Install:** select Create, choose a Minecraft version, then compatible loader components and an instance name. Disabled choices explain incompatibility. AMBER prepares Java and verifies downloads. Keep the task center open if an installation fails; retry reuses verified files. Interrupted complete installation plans can be continued after restart.
 
-**Content:** select the target instance before browsing Modrinth. Search, categories and sort preserve game/loader compatibility. Required dependencies start checked but may be deselected with a warning; optional dependencies start unchecked. Review the change preview before confirming. Shaders need a compatible shader loader. Third-party metadata cannot guarantee all runtime combinations.
+**Content:** select the target instance before browsing Modrinth or CurseForge. On Windows 1.8.0, select CurseForge in Content to search, open details and choose a compatible version. The launcher connects to CurseForge directly for allowed downloads and checks size and file integrity before installing. Search, categories and sort preserve game/loader compatibility. Required dependencies start checked but may be deselected with a warning; optional dependencies start unchecked. Review the change preview before confirming. Shaders need a compatible shader loader. Third-party metadata cannot guarantee all runtime combinations.
 
 **Manage:** filter installed content, toggle or remove selected items in batches, import local JAR/LiteMod files and check compatible updates. Version locks prevent accidental replacement. Content history can restore applicable operations while preserving external file changes. This legacy content history does not restore worlds or configuration; the instance workspace separately records supported configuration changes.
 
@@ -18,7 +20,7 @@
 
 **Language and appearance:** Settings provides instant language switching, language-pack import, themes, rounded controls, local backgrounds, opacity, layout and reduced-motion support. User/project names remain unchanged. Search settings by localized keywords.
 
-**Updates:** About checks the official GitHub release feed. AMBER verifies the installer before offering a confirmed handoff. Close games and tasks first. No automatic background installation is performed.
+**Updates:** About checks the official GitHub release feed and verifies supported installers before asking for confirmation. The 1.7.12 stable updater filters out `v1.8.0-windows`, including when GitHub marks it Latest. Use the manual Setup above for that Windows upgrade. Close games and active tasks before upgrading.
 
 ## Window appearance and privacy tools
 
@@ -421,4 +423,10 @@ Open **Settings → Developer mode → Allow community plugins**. Import a local
 
 ## 1.7.12 Community SDK 1.1
 
-The bundled [SDK 1.1 author guide](../prototype/desktop/plugin-kit/AUTHOR.md) covers plugin settings, charts, filterable tables, playtime summaries and successful mod-install events. The playtime example is available in the author kit. Plugin installation and per-permission consent continue in Developer mode. AmberLink launcher-side compatibility is included for future use. The separate companion has yet to be released.
+The bundled [SDK 1.1 author guide](https://github.com/ayr1k/amber-launcher/blob/v1.7.12/prototype/desktop/plugin-kit/AUTHOR.md) covers plugin settings, charts, filterable tables, playtime summaries and successful mod-install events. The playtime example is available in the author kit. Plugin installation and per-permission consent continue in Developer mode. This launcher release added AmberLink host compatibility before the separate companion was released.
+
+## 1.8.0 AmberLink and SDK 2.0
+
+In AMBER 1.8.0 for Windows, open **Settings → AmberLink** to install the Windows companion and start pairing. On Windows 1.7.12, run the companion installer separately and choose your installed edition. Get the Windows companion and signed Android APK on the [AmberLink download page](https://ayr1k.github.io/#/amberlink). Use the download QR code to open that page and the separate one-time pairing QR code to connect your phone. The Android preview can coexist with the stable app. Pair again in the stable app.
+
+[SDK 2.0](../prototype/desktop/plugin-kit/AUTHOR.md) adds independent offline content sources, large bundled assets and cancellable plugin tasks. Enable and authorize community plugins from Developer mode. Review a compatible version and the installation plan from the instance’s Content page before confirming.

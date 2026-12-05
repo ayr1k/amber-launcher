@@ -8,13 +8,13 @@
 <p align="center"><strong>你的世界，由你掌握。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12"><img src="https://img.shields.io/badge/release-1.7.12-e9b53d?style=flat-square" alt="Release" /></a>
+  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.0-windows"><img src="https://img.shields.io/badge/Windows%20x64-1.8.0-e9b53d?style=flat-square" alt="Windows x64 1.8.0" /></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-527b68?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml"><img src="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml/badge.svg" alt="Build" /></a>
-  <a href="https://amber.ayuki-ayr1k.com/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
+  <a href="https://ayr1k.github.io/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
 </p>
 
-<p align="center"><a href="https://amber.ayuki-ayr1k.com/">官网</a> · <a href="https://amber.ayuki-ayr1k.com/#/download">下载</a> · <a href="USER-GUIDE.md">使用指南</a> · <a href="https://amber.ayuki-ayr1k.com/#/themes">主题商城</a> · <a href="../../README.md">English</a></p>
+<p align="center"><a href="https://ayr1k.github.io/">官网</a> · <a href="https://ayr1k.github.io/#/download">下载</a> · <a href="USER-GUIDE.md">使用指南</a> · <a href="https://amber.ayuki-ayr1k.com/#/themes">主题商城</a> · <a href="../../README.md">English</a></p>
 
 独立的 Minecraft Java 版启动器，将实例、内容、主题和服务端管理集中在同一工作区。
 
@@ -28,19 +28,19 @@
   </tr>
 </table>
 
-截图来自公开的 AMBER 1.2.1 主题展示，使用演示数据；主题同样适用于 AmberE。点击可查看大图，当前功能与平台范围以 1.7.12 说明为准。
+截图为 AMBER 1.2.1 的 Alloy 和 Nocturne 主题展示，使用演示数据。两款主题也适用于 AmberE。点击可查看大图。
 
 ## 项目简介
 
 AMBER 是独立的 Minecraft Java 版启动器，将实例隔离、游戏安装、模组管理、恢复和启动设置集中在同一界面。项目自有源码采用 MPL-2.0。
 
-## 1.7.12
+## 1.8.0 Windows x64
 
-社区 SDK 1.1 增加插件设置、图表、可筛选表格和游玩统计示例。本版启动器也为后续的 AmberLink 配套程序做好宿主适配。
+- Windows 版直接连接 CurseForge，支持搜索、详情、兼容版本和安装。尊重作者的分发设置，安装前校验文件。
+- 在**设置 → AmberLink** 安装 Windows 配套程序并开始配对。从 [AmberLink 下载页](https://ayr1k.github.io/#/amberlink)获取正式签名的 Android 应用。
+- [社区 SDK 2.0](../../prototype/desktop/plugin-kit/AUTHOR.md)支持独立内容目录与大型插件资源。已有 SDK 1.0、1.1 插件保留原授权和存储。
 
-Windows/macOS/Linux/FreeBSD 均提供 1.7.12；macOS/Linux 待对应真机验收，FreeBSD 仅实验性服务端/工具。
-
-提供 Windows x64 正式安装包及其他平台下载。[下载安装包、源码和校验文件](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12)。支持实例管理、内容推荐、模组更新、备份与异常恢复。
+### 启动器功能
 
 - 一体化标题栏、独立窗口边框设置、窗口位置恢复与重新组织的隐私设置。
 
@@ -53,7 +53,9 @@ Windows/macOS/Linux/FreeBSD 均提供 1.7.12；macOS/Linux 待对应真机验收
 
 ## 安装
 
-从 Release 下载 Windows x64 Setup 安装包，校验 SHA-256 后运行。安装器可选中英文。升级前退出游戏及 AMBER，备份重要存档。卸载程序不会自动删除游戏数据。安装器未进行代码签名。
+下载 [AMBER 1.8.0 Windows x64 安装包](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe)，适用于 64 位 Intel 或 AMD 电脑。从 Windows 1.7.12 升级时，手动运行此安装包一次。旧版应用内稳定更新会略过这次按平台发行的版本。安装器可选中英文，未进行代码签名。升级前退出游戏与 AMBER，并备份重要存档。卸载启动器不会删除游戏数据。
+
+安装前请核对[发布的 SHA-256 校验文件](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/SHA256SUMS.txt)。AMBER 1.8.0 Setup 的 SHA-256 为 `9c1e193d27b45980d7c5033045550336fc27bf7e443a80e8b829e95bf72d6a88`。
 
 ## 账号状态
 
@@ -63,7 +65,14 @@ Windows/macOS/Linux/FreeBSD 均提供 1.7.12；macOS/Linux 待对应真机验收
 
 ## 平台下载与验证范围
 
-Windows x64：EXE；macOS Intel / Apple Silicon：独立 ZIP；Linux x64：DEB。macOS 尚未实机测试，Linux 尚需完整桌面/密钥库及游戏测试。FreeBSD amd64 仅为服务端与工具实验包。全部包未签名，macOS 未公证。查看[安装步骤与已知限制](../../prototype/PLATFORMS-1.3.5.md)及 [多平台下载页](https://amber.ayuki-ayr1k.com/#/download)。
+| 平台 | 下载 |
+| --- | --- |
+| Windows x64 | [1.8.0 发行页、安装包和校验文件](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.0-windows) |
+| macOS | [1.7.12 Intel x64 ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-x64.zip) · [1.7.12 Apple 芯片 arm64 ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-arm64.zip) |
+| Linux x64 | [1.7.12 Debian/Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-linux-x64.deb) |
+| FreeBSD amd64 | [1.7.12 服务端与工具实验包 TAR.GZ](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-freebsd-x64-experimental.tar.gz) |
+
+macOS 尚未实机测试，Linux 尚需完整桌面、密钥库及游戏测试。macOS 包未签名、未公证。查看[平台安装步骤与已知限制](../../prototype/PLATFORMS-1.3.5.md)和[分平台下载页](https://ayr1k.github.io/#/download)。
 
 ## 文档
 

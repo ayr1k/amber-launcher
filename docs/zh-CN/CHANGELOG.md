@@ -1,3 +1,10 @@
+## 1.8.0（Windows x64）
+
+- [1.8.0 Windows 发行版](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.0-windows)提供 Windows x64 安装包。从 Windows 1.7.12 升级时，手动运行同版别安装包一次。macOS、Linux 及 FreeBSD 实验包继续使用 [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12)。
+- 直接连接 CurseForge 官方服务，支持搜索、详情、兼容版本和安装。遵守作者的分发权限，安装前校验文件大小与摘要。
+- 在设置 → AmberLink 安装 Windows 配套程序，并与 [AmberLink 下载页](https://ayr1k.github.io/#/amberlink)提供的正式签名 Android 应用配对。
+- 社区 SDK 2.0 新增独立离线内容目录、大型资源分块读取和可取消的插件后台任务。已有 SDK 1.0、1.1 插件保留原授权和存储。
+
 ## 1.7.12
 
 - 社区 SDK 1.1 增加由宿主管理的插件设置、图表、可筛选表格、游玩时长汇总及模组安装成功通知。作者工具包保留旧样例并新增游玩统计示例。SDK 1.0 插件升级后保留命令、授权与存储。
