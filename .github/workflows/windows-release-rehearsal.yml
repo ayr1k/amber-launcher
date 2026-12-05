@@ -5,6 +5,8 @@ on:
       - '.github/workflows/curseforge-public-direct-build.yml'
       - '.github/workflows/windows-release-rehearsal.yml'
       - 'prototype/scripts/windows-verification-stage180.ps1'
+      - 'prototype/scripts/stage-windows-release-drafts180.ps1'
+      - 'prototype/scripts/qa-stage-windows-release-drafts180.ps1'
       - 'prototype/scripts/qa-curseforge-mcim180.mjs'
       - 'prototype/scripts/qa-curseforge-direct-fixture180.mjs'
 permissions:
@@ -30,6 +32,10 @@ jobs:
         with:
           version: '11.25.0'
           package_json_file: prototype/package.json
+      - name: Verify draft staging without networking
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./scripts/qa-stage-windows-release-drafts180.ps1
       - name: Install locked Windows dependencies
         timeout-minutes: 5
         shell: pwsh
