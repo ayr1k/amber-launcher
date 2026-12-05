@@ -13,9 +13,13 @@ import {qualifyRecentSample} from './qa-mcim-recent180.mjs';
 import {assertReviewedDirectRelease} from './curseforge-public-release180.mjs';
 
 const run = promisify(execFile);
+const linux = process.platform === 'linux';
+const platform = linux ? 'Linux' : 'Windows';
+const version = JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
 const allowedEnvironment = () => Object.fromEntries(
   ['SYSTEMROOT','WINDIR','SYSTEMDRIVE','COMSPEC','TEMP','TMP','PATH','PATHEXT','APPDATA','LOCALAPPDATA','USERPROFILE','HOMEDRIVE','HOMEPATH',
-   'PROGRAMDATA','ALLUSERSPROFILE','PROGRAMFILES','PROGRAMFILES(X86)','PSMODULEPATH','PROCESSOR_ARCHITECTURE']
+   'PROGRAMDATA','ALLUSERSPROFILE','PROGRAMFILES','PROGRAMFILES(X86)','PSMODULEPATH','PROCESSOR_ARCHITECTURE',
+   'HOME','DISPLAY','XAUTHORITY','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS','XDG_CURRENT_DESKTOP']
     .flatMap(name=>process.env[name] ? [[name,process.env[name]]] : [])
 );
 const filename = 'appleskin-neoforge-mc1.21-3.0.9.jar';
@@ -65,22 +69,25 @@ async function authorImportSeed(destination) {
 }
 
 async function install(temp, product, channel = 'local') {
-  const target = join(temp, product, 'program');
-  await mkdir(target, {recursive:true});
-  const installer = join(process.cwd(), 'releases', '1.8.0', product + '-1.8.0-Setup-x64.exe');
+  const target = linux ? join('/opt',product.toLowerCase()) : join(temp,product,'program');
+  const suffix = linux ? '-linux-x64.deb' : '-Setup-x64.exe';
+  const installer = join(process.cwd(),'releases',version,product+'-'+version+suffix);
   const sidecar = JSON.parse(await readFile(installer + '.provenance.json', 'utf8'));
   assert.equal(sidecar.commit, process.env.AMBER_TASK_HEAD);
   assert.equal(sidecar.product, product);
   assert.equal(sidecar.channel, channel);
   if (channel==='public') assert.equal(sidecar.curseForgePublicClientApproval,process.env.AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID);
-  await run('pwsh', ['-NoProfile','-Command', [
-    "$p = Start-Process -FilePath $env:AMBER_QA_INSTALLER -ArgumentList ('/S /currentuser /D=' + $env:AMBER_QA_TARGET) -Wait -PassThru -WindowStyle Hidden;",
-    'exit $p.ExitCode'
-  ].join(' ')], {env:{...allowedEnvironment(), AMBER_QA_INSTALLER:installer, AMBER_QA_TARGET:target}, windowsHide:true, timeout:90000});
+  if (!linux) {
+    await mkdir(target,{recursive:true});
+    await run('pwsh', ['-NoProfile','-Command', [
+      "$p = Start-Process -FilePath $env:AMBER_QA_INSTALLER -ArgumentList ('/S /currentuser /D=' + $env:AMBER_QA_TARGET) -Wait -PassThru -WindowStyle Hidden;",
+      'exit $p.ExitCode'
+    ].join(' ')], {env:{...allowedEnvironment(), AMBER_QA_INSTALLER:installer, AMBER_QA_TARGET:target}, windowsHide:true, timeout:90000});
+  }
   const app = join(target, 'resources', 'app');
   assert.deepEqual(JSON.parse(await readFile(join(app,'desktop','build-provenance.json'),'utf8')), sidecar);
   await assert.rejects(access(join(app,'desktop','curseforge-build-key.json')), {code:'ENOENT'});
-  return join(target, product + '.exe');
+  return join(target,linux?'electron':product+'.exe');
 }
 
 async function useProfile(temp, product, executablePath, label, test, fixtureEnvironment = {}, reopenId, appData) {
@@ -101,6 +108,7 @@ async function useProfile(temp, product, executablePath, label, test, fixtureEnv
     await writeFile(join(profile,'storage.json'), JSON.stringify({schema:1,path:library,onboarded:true}));
   }
   const env = {...allowedEnvironment(),LOCALAPPDATA:join(isolated,'local'),...fixtureEnvironment};
+  if (linux) env.XDG_CONFIG_HOME = appData;
   if (!appData) env.AMBER_SMOKE_ROOT = profile;
   const offlineFixture = Boolean(fixtureEnvironment.AMBER_QA_DIRECT_DATA);
   const hostRules = offlineFixture ? 'MAP * ~NOTFOUND, EXCLUDE localhost' :
@@ -201,7 +209,7 @@ async function online({page,id,directory}, product, sample) {
   await provider.press('End');
   await provider.press('Enter');
   assert.equal((await provider.innerText()).trim(),'CurseForge (MCIM)');
-  console.log(product + '/1.8.0 MCIM_SELECTED');
+  console.log(product + '/'+version+' MCIM_SELECTED');
   phase = product + ' live catalogue';
   const hit = page.locator('.store-results article').filter({has:page.getByRole('heading',{name:title,exact:true})});
   const status = await page.waitForFunction(expectedTitle => {
@@ -223,7 +231,7 @@ async function online({page,id,directory}, product, sample) {
   if (outcome!=='hit') throw Error('Live catalogue ' + outcome);
   await page.getByText(/Metadata source.*mod\.mcimirror\.top/).waitFor();
   await page.getByRole('button',{name:'Search on CurseForge ↗',exact:true}).waitFor();
-  console.log(product + '/1.8.0 MCIM_SEARCH_OK ' + sample.projectId);
+  console.log(product + '/'+version+' MCIM_SEARCH_OK ' + sample.projectId);
   phase = product + ' NeoForge version selection';
   await hit.locator('button.secondary').click();
   await page.locator('.project-detail').getByRole('heading',{name:title,exact:false}).waitFor();
@@ -238,7 +246,7 @@ async function online({page,id,directory}, product, sample) {
   const file = await waitForCommit(page,id,directory,'content',
     row => row.enabled === true && row.relative === 'mods/' + sample.filename &&
       row.projectId===sample.projectId && row.versionId===sample.versionId,sample);
-  console.log(product + '/1.8.0 MCIM_CDN_INSTALLED ' + JSON.stringify({
+  console.log(product + '/'+version+' MCIM_CDN_INSTALLED ' + JSON.stringify({
     projectId:sample.projectId,versionId:sample.versionId,bytes:sample.bytes,sha1:sample.sha1,
     sha256:digest('sha256',await readFile(file)),
   }));
@@ -274,7 +282,7 @@ async function localImport({app,page,id,directory}, source, product) {
   await panel.getByRole('button',{name:'Confirm import',exact:true}).click();
   await waitForCommit(page,id,directory,'content-import',matched);
   await page.locator('.content-installed-row').filter({hasText:filename}).getByRole('switch',{checked:true}).waitFor();
-  console.log(product + '/1.8.0 NATIVE_LOCAL_IMPORT_OK ' + sha256);
+  console.log(product + '/'+version+' NATIVE_LOCAL_IMPORT_OK ' + sha256);
 }
 
 async function scanDefaultInstallation(executablePath) {
@@ -447,9 +455,19 @@ async function prepareDirectFixture(desktop,product,sample,payload) {
 }
 
 async function withAmberServiceBlocked(test) {
+  const domains = [officialHost,'ayuki-ayr1k.com','ayr1k.github.io'];
+  const confirmBlock = async () => {
+    for (const domain of domains) {
+      assert.equal((await lookup(domain,{family:4})).address,'127.0.0.1');
+      assert.equal((await lookup(domain,{family:6})).address,'::1');
+    }
+  };
+  if (linux) {
+    await confirmBlock();
+    return test();
+  }
   const hosts = join(process.env.SystemRoot,'System32','drivers','etc','hosts');
   const original = await readFile(hosts);
-  const domains = [officialHost,'ayuki-ayr1k.com','ayr1k.github.io'];
   const aliases = domains.join(' ');
   const flush = () => run('ipconfig.exe',['/flushdns'],{env:allowedEnvironment(),windowsHide:true,timeout:10000});
   let completed = false;
@@ -457,10 +475,7 @@ async function withAmberServiceBlocked(test) {
     phase = 'block only AMBER service domains for native DNS';
     await writeFile(hosts,Buffer.concat([original,Buffer.from('\r\n127.0.0.1 ' + aliases + '\r\n::1 ' + aliases + '\r\n')]));
     await flush();
-    for (const domain of domains) {
-      assert.equal((await lookup(domain,{family:4})).address,'127.0.0.1');
-      assert.equal((await lookup(domain,{family:6})).address,'::1');
-    }
+    await confirmBlock();
     await test();
     completed = true;
   } finally {
@@ -488,7 +503,7 @@ async function runDirectEdition(live,product) {
       child.once('error',()=>resolve(false));
       child.once('exit',code=>resolve(code===0));
     });
-    if (timedOut) console.error(product + ' DIRECT_WINDOWS_ACCEPTANCE_EDITION_TIMEOUT');
+    if (timedOut) console.error(product + ' DIRECT_'+platform.toUpperCase()+'_ACCEPTANCE_EDITION_TIMEOUT');
     return passed && !timedOut;
   } finally {
     clearTimeout(timer);
@@ -519,7 +534,7 @@ async function directSetup(live) {
     for (const product of ['AMBER','AmberE']) {
       results[product] = (await runDirectEdition(live,product)) ? 'pass' : 'fail';
     }
-    console.log('DIRECT_WINDOWS_ACCEPTANCE_RESULTS ' + JSON.stringify(results));
+    console.log('DIRECT_'+platform.toUpperCase()+'_ACCEPTANCE_RESULTS ' + JSON.stringify(results));
   });
   if (Object.values(results).some(result=>result!=='pass')) {
     process.exitCode = 1;
@@ -527,7 +542,7 @@ async function directSetup(live) {
   }
   if (live) {
     await appendFile(process.env.GITHUB_STEP_SUMMARY,
-      'AMBER and AmberE native Windows Setup: AppleSkin 248787 / 7854442, NeoForge 1.21.1, ' +
+      'AMBER and AmberE native '+platform+' packages: AppleSkin 248787 / 7854442, NeoForge 1.21.1, ' +
       '75804 bytes, SHA-1 ' + sha1 + ', SHA-256 ' + sha256 +
       '. Verified install and enabled after restart with AMBER service domains blocked.\n');
   }
@@ -535,9 +550,15 @@ async function directSetup(live) {
 
 async function verifyDirectEdition(live,product) {
   const temp = await mkdtemp(join(await realpath(process.env.RUNNER_TEMP),'cf-'));
-  const {stdout} = await run('pwsh',['-NoProfile','-Command',"[Environment]::GetFolderPath('ApplicationData')"],
-    {env:allowedEnvironment(),windowsHide:true,timeout:10000});
-  const appData = await realpath(stdout.trim());
+  let appData;
+  if (linux) {
+    appData = join(temp,'config');
+    await mkdir(appData);
+  } else {
+    const {stdout} = await run('pwsh',['-NoProfile','-Command',"[Environment]::GetFolderPath('ApplicationData')"],
+      {env:allowedEnvironment(),windowsHide:true,timeout:10000});
+    appData = await realpath(stdout.trim());
+  }
   const payload = live ? undefined : Buffer.from(createRequire(import.meta.url)('../desktop/vendor/fflate.cjs').zipSync({
     'META-INF/neoforge.mods.toml': Buffer.from('modLoader="javafml"\nloaderVersion="[1,)"\nlicense="CC0-1.0"\n[[mods]]\nmodId="amber_qa_direct_fixture"\nversion="1.0"\n')
   }));
@@ -546,7 +567,7 @@ async function verifyDirectEdition(live,product) {
     projectId:'cf-123',versionId:'cf-123-456',filename:'hosted-direct-fixture.jar',
     bytes:payload.length,sha1:digest('sha1',payload),sha256:digest('sha256',payload)};
 
-  phase = product + ' silent NSIS Setup and provenance';
+  phase = product + ' installed '+platform+' package and provenance';
   const executable = await install(temp,product,live?'public':'local');
   phase = product + ' verify direct-only packaged inputs';
   let fixtureEnvironment;
@@ -566,7 +587,7 @@ async function verifyDirectEdition(live,product) {
 async function main() {
   assert.equal(process.env.GITHUB_ACTIONS,'true');
   assert.equal(process.env.AMBER_TEST_RUNNER,'github-hosted');
-  assert.equal(process.platform,'win32');
+  assert.ok(process.platform==='win32'||(linux&&process.argv.includes('--protected-direct')));
   assert.match(process.env.AMBER_TASK_HEAD ?? '',/^[a-f\d]{40}$/);
   if (process.argv.includes('--protected-direct')) return directSetup(true);
   if (process.argv.includes('--direct-fixture')) {
@@ -650,7 +671,7 @@ function reportFailure(error) {
   const kind = error?.name === 'TimeoutError' ? 'timeout' : error?.name === 'AssertionError' ? 'assertion' : 'execution';
   const code = typeof error?.code === 'number' ? ' exit=' + error.code :
     /^(?:ENOENT|EACCES|EPERM|ENAMETOOLONG|ERR_INVALID_ARG_TYPE|ERR_ASSERTION)$/.test(error?.code ?? '') ? ' code=' + error.code : '';
-  console.error('CurseForge Windows acceptance stopped at ' + phase + notice + ' [' + kind + code + '].');
+  console.error('CurseForge '+platform+' acceptance stopped at ' + phase + notice + ' [' + kind + code + '].');
 }
 
 try {

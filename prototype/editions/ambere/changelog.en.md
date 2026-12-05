@@ -1,3 +1,9 @@
+## 1.8.1 (Windows x64 and Linux x64)
+
+- Regular releases cover Windows x64 Setup and a Debian/Ubuntu x64 DEB. Install the package for your edition once to migrate from an older release. Version 1.7.12 remains the download for limited macOS support and the archived FreeBSD experiment.
+- Remove redundant installer files, defer work outside the startup path, and improve download handling.
+- Fit more projects in smaller Content Download windows. The results scroll within the list and pagination remains visible.
+
 ## 1.7.12
 
 - Community SDK 1.1 adds host-managed settings, charts, filterable tables, playtime summaries and notifications for successful mod installations. The bundled author kit includes a playtime example alongside the existing examples. SDK 1.0 plugins retain their commands, grants and storage on upgrade.
