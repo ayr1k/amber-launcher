@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import assert from 'node:assert/strict';
-import {execFile} from 'node:child_process';
+import {execFile, spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {createHash, randomUUID} from 'node:crypto';
 import {lookup} from 'node:dns/promises';
@@ -376,14 +376,57 @@ async function verifyDirectInstall(temp,appData,product,executable,sample,fixtur
     }
   },fixtureEnvironment,undefined,appData);
 
-  await useProfile(temp,product,executable,'direct',async ({page,id,directory}) => {
-    phase = product + ' open installed content after restarting the launcher';
-    await page.locator('.store-tabs').getByRole('button',{name:/Installed content|\u5df2\u5b89\u88c5\u5185\u5bb9/i}).click();
-    phase = product + ' verify visible installed entry and bytes after restart';
-    await page.getByText(sample.title,{exact:true}).first().waitFor();
-    const rows = await page.evaluate(id=>window.amberDesktop.contentList(id),id);
-    assert.ok(rows.some(row=>selected(row)&&row.managed&&!row.missing));
+  async function readCommittedContent(directory) {
+    const manifest = JSON.parse(await readFile(join(directory,'content.json'),'utf8'));
+    assert.match(manifest.updateId,/^[a-f\d-]{36}$/i);
+    const files = manifest.files.filter(selected);
+    assert.equal(files.length,1,'Expected one committed entry with the chosen identity and enabled state');
+    await assert.rejects(lstat(join(directory,'content-update.json')),{code:'ENOENT'});
     await verifyBytes(join(directory,'mods',sample.filename));
+    return {updateId:manifest.updateId,title:files[0].title};
+  }
+
+  phase = product + ' verify committed manifest and bytes after shutdown';
+  const before = await readCommittedContent(join(temp,product,'direct','library','instances',committedId));
+  console.log(product + ' ' + marker + '_SHUTDOWN_COMMIT_OK');
+
+  await useProfile(temp,product,executable,'direct',async ({page,id,directory}) => {
+    phase = product + ' verify committed manifest and bytes after restart';
+    const reopened = await readCommittedContent(directory);
+    assert.deepEqual(reopened,before);
+    console.log(product + ' ' + marker + '_RESTART_DISK_OK');
+
+    phase = product + ' verify managed enabled file through content IPC after restart';
+    const handle = await page.waitForFunction(async id=>({rows:await window.amberDesktop.contentList(id)}),id);
+    const {rows} = await handle.jsonValue();
+    const installed = rows.filter(row=>selected(row)&&row.managed&&!row.missing);
+    assert.equal(installed.length,1,'Expected one managed, present, enabled file with the chosen identity');
+    assert.equal(installed[0].title,reopened.title);
+    console.log(product + ' ' + marker + '_RESTART_IPC_OK titleMatchesSearch=' + (installed[0].title===sample.title));
+
+    phase = product + ' verify selected instance and open its installed tab after restart';
+    const store = page.locator('.content-store');
+    const context = store.locator(':scope > .content-context p').filter({hasText:'QA 1.21.1 NeoForge · Minecraft 1.21.1 · neoforge'});
+    await context.waitFor({state:'visible'});
+    const tab = store.locator(':scope > .store-tabs').getByRole('button',{name:/Installed content|\u5df2\u5b89\u88c5\u5185\u5bb9/i});
+    await tab.click();
+    assert.equal(await tab.getAttribute('aria-pressed'),'true');
+
+    phase = product + ' verify visible installed file and its checked switch after restart';
+    // Search results and the canonical project record can use different display titles.
+    const relative = RegExp.escape('mods/'+sample.filename);
+    const detail = page.locator('.content-description > small').filter({hasText:new RegExp('(?:^|·\\s*)'+relative+'$')});
+    const row = store.locator('.installed-split .content-installed-row').filter({has:detail});
+    await row.waitFor({state:'visible'});
+    assert.equal(await row.count(),1);
+    await row.getByRole('switch',{checked:true}).waitFor({state:'visible'});
+    assert.equal(await row.locator('.installed-title').innerText(),installed[0].title);
+    if (offline) {
+      assert.equal(installed[0].title,sample.projectTitle);
+      assert.equal(await page.getByText(sample.title,{exact:true}).count(),0,
+        'The fixture must reproduce the old search-title locator missing the installed row');
+      console.log(product + ' ' + marker + '_RESTART_SEARCH_TITLE_MISMATCH_REPRODUCED');
+    }
     console.log(product + ' ' + marker + '_RESTART_PERSISTENCE_OK');
   },fixtureEnvironment,committedId,appData);
 }
@@ -431,6 +474,27 @@ async function withAmberServiceBlocked(test) {
   }
 }
 
+async function runDirectEdition(live,product) {
+  const mode = live ? '--protected-direct' : '--direct-fixture';
+  const child = spawn(process.execPath,[process.argv[1],mode,'--direct-edition='+product],
+    {stdio:'inherit',windowsHide:true});
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill();
+  },150000);
+  try {
+    const passed = await new Promise(resolve => {
+      child.once('error',()=>resolve(false));
+      child.once('exit',code=>resolve(code===0));
+    });
+    if (timedOut) console.error(product + ' DIRECT_WINDOWS_ACCEPTANCE_EDITION_TIMEOUT');
+    return passed && !timedOut;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function directSetup(live) {
   for (const key of ['AMBER_CURSEFORGE_API_KEY','AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL',
     'AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING','AMBER_CURSEFORGE_APPROVED_API_BASE','AMBER_CURSEFORGE_PROVIDER_APPROVAL_ID']) {
@@ -441,6 +505,32 @@ async function directSetup(live) {
     const sha = assertReviewedDirectRelease(process.env,await git('rev-parse','HEAD'),Boolean(await git('status','--porcelain')));
     assert.equal(sha,process.env.AMBER_TASK_HEAD);
   }
+  const edition = process.argv.find(arg=>arg.startsWith('--direct-edition='))?.split('=')[1];
+  if (edition) {
+    assert.ok(['AMBER','AmberE'].includes(edition),'Unknown direct acceptance edition');
+    return verifyDirectEdition(live,edition);
+  }
+
+  const results = {};
+  await withAmberServiceBlocked(async () => {
+    for (const product of ['AMBER','AmberE']) {
+      results[product] = (await runDirectEdition(live,product)) ? 'pass' : 'fail';
+    }
+    console.log('DIRECT_WINDOWS_ACCEPTANCE_RESULTS ' + JSON.stringify(results));
+  });
+  if (Object.values(results).some(result=>result!=='pass')) {
+    process.exitCode = 1;
+    return;
+  }
+  if (live) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY,
+      'AMBER and AmberE native Windows Setup: AppleSkin 248787 / 7854442, NeoForge 1.21.1, ' +
+      '75804 bytes, SHA-1 ' + sha1 + ', SHA-256 ' + sha256 +
+      '. Verified install and enabled after restart with AMBER service domains blocked.\n');
+  }
+}
+
+async function verifyDirectEdition(live,product) {
   const temp = await mkdtemp(join(await realpath(process.env.RUNNER_TEMP),'cf-'));
   const {stdout} = await run('pwsh',['-NoProfile','-Command',"[Environment]::GetFolderPath('ApplicationData')"],
     {env:allowedEnvironment(),windowsHide:true,timeout:10000});
@@ -449,35 +539,25 @@ async function directSetup(live) {
     'META-INF/neoforge.mods.toml': Buffer.from('modLoader="javafml"\nloaderVersion="[1,)"\nlicense="CC0-1.0"\n[[mods]]\nmodId="amber_qa_direct_fixture"\nversion="1.0"\n')
   }));
   const sample = live ? {title:'AppleSkin',versionTitle:filename,filename,projectId:'cf-248787',versionId:'cf-248787-7854442',
-    bytes:75804,sha1,sha256} : {title:'AMBER Hosted Direct Fixture',versionTitle:'Fixture 1.0 for NeoForge',
+    bytes:75804,sha1,sha256} : {title:'AMBER Hosted Direct Fixture',projectTitle:'AMBER Hosted Direct Fixture (project listing)',versionTitle:'Fixture 1.0 for NeoForge',
     projectId:'cf-123',versionId:'cf-123-456',filename:'hosted-direct-fixture.jar',
     bytes:payload.length,sha1:digest('sha1',payload),sha256:digest('sha256',payload)};
 
-  await withAmberServiceBlocked(async () => {
-    for (const product of ['AMBER','AmberE']) {
-      phase = product + ' silent NSIS Setup and provenance';
-      const executable = await install(temp,product,live?'public':'local');
-      phase = product + ' verify direct-only packaged inputs';
-      let fixtureEnvironment;
-      if (live) {
-        const desktop = join(dirname(executable),'resources','app','desktop');
-        await assert.rejects(access(join(desktop,'curseforge-approved-backend.json')),{code:'ENOENT'});
-        await assert.rejects(access(join(desktop,'qa-curseforge-direct-fixture180.mjs')),{code:'ENOENT'});
-        assert.ok((await lstat(join(desktop,'curseforge-public-client.json'))).isFile());
-      } else {
-        const desktop = await scanDefaultInstallation(executable);
-        console.log(product + ' CLEAN_NSIS_INSTALL_AND_NO_FAKE_CREDENTIAL_OK ' + process.env.AMBER_TASK_HEAD);
-        fixtureEnvironment = await prepareDirectFixture(desktop,product,sample,payload);
-      }
-      await verifyDirectInstall(temp,appData,product,executable,sample,fixtureEnvironment);
-    }
-  });
+  phase = product + ' silent NSIS Setup and provenance';
+  const executable = await install(temp,product,live?'public':'local');
+  phase = product + ' verify direct-only packaged inputs';
+  let fixtureEnvironment;
   if (live) {
-    await appendFile(process.env.GITHUB_STEP_SUMMARY,
-      'AMBER and AmberE native Windows Setup: AppleSkin 248787 / 7854442, NeoForge 1.21.1, ' +
-      '75804 bytes, SHA-1 ' + sha1 + ', SHA-256 ' + sha256 +
-      '. Verified install and enabled after restart with AMBER service domains blocked.\n');
+    const desktop = join(dirname(executable),'resources','app','desktop');
+    await assert.rejects(access(join(desktop,'curseforge-approved-backend.json')),{code:'ENOENT'});
+    await assert.rejects(access(join(desktop,'qa-curseforge-direct-fixture180.mjs')),{code:'ENOENT'});
+    assert.ok((await lstat(join(desktop,'curseforge-public-client.json'))).isFile());
+  } else {
+    const desktop = await scanDefaultInstallation(executable);
+    console.log(product + ' CLEAN_NSIS_INSTALL_AND_NO_FAKE_CREDENTIAL_OK ' + process.env.AMBER_TASK_HEAD);
+    fixtureEnvironment = await prepareDirectFixture(desktop,product,sample,payload);
   }
+  await verifyDirectInstall(temp,appData,product,executable,sample,fixtureEnvironment);
 }
 
 async function main() {
@@ -563,7 +643,7 @@ async function main() {
 
 function reportFailure(error) {
   const notice = /^Live catalogue (?:HTTP \d{3}|freshness unverified|unavailable|request failed|sample missing)$/
-    .test(error.message) ? ' (' + error.message + ')' : '';
+    .test(error?.message) ? ' (' + error.message + ')' : '';
   const kind = error?.name === 'TimeoutError' ? 'timeout' : error?.name === 'AssertionError' ? 'assertion' : 'execution';
   const code = typeof error?.code === 'number' ? ' exit=' + error.code :
     /^(?:ENOENT|EACCES|EPERM|ENAMETOOLONG|ERR_INVALID_ARG_TYPE|ERR_ASSERTION)$/.test(error?.code ?? '') ? ' code=' + error.code : '';
