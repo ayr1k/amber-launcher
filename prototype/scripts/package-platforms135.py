@@ -3,7 +3,7 @@
 Electron ZIPs must be accompanied by their official SHASUMS256.txt.
 No publishing, signing, user-data access or system installation.
 """
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import argparse, hashlib, io, json, plistlib, struct, tarfile, zipfile, time
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser();parser.add_argument('--cache',required=True);parser.add_argument('--linux-only',action='store_true');parser.add_argument('editions',nargs='*');args=parser.parse_args()
@@ -33,6 +33,19 @@ def tar_entry(t,name,data,mode=0o644,link=None):
  info=tarfile.TarInfo(name);info.mode=mode;info.mtime=0
  if link is not None:info.type=tarfile.SYMTYPE;info.linkname=link;info.size=0;t.addfile(info)
  else:info.size=len(data);t.addfile(info,io.BytesIO(data))
+def deb_tree(tar):
+ directories=set()
+ def add(name,data,mode=0o644,link=None):
+  for parent in reversed(PurePosixPath(name).parents):
+   if parent in directories or parent==PurePosixPath('.'):continue
+   info=tarfile.TarInfo('./'+parent.as_posix())
+   info.type=tarfile.DIRTYPE
+   info.mode=0o755
+   tar.addfile(info)
+   directories.add(parent)
+  tar_entry(tar,name,data,mode,link)
+ return add
+
 for name in ['AMBER','AmberE']:
  if args.editions and name.lower() not in args.editions:continue
  if not (base/'stages'/name/'package.json').is_file():continue
@@ -60,15 +73,16 @@ for name in ['AMBER','AmberE']:
  ctl=io.BytesIO();data=io.BytesIO()
  with tarfile.open(fileobj=ctl,mode='w:gz') as t:tar_entry(t,'./control',control.encode())
  with tarfile.open(fileobj=data,mode='w:xz',preset=3) as t:
+  add=deb_tree(t)
   with runtime('linux-x64') as src:
    for info in src.infolist():
     if info.is_dir() or info.filename=='resources/default_app.asar':continue
     b=src.read(info);mode=(info.external_attr>>16)&0o777;link=b.decode() if (info.external_attr>>16)&0o170000==0o120000 else None
-    tar_entry(t,'./opt/'+debname+'/'+info.filename,b,0o4755 if info.filename=='chrome-sandbox' else (mode or 0o644),link)
-  for rel,b,mode in stage_files(name,'linux-x64'):tar_entry(t,'./opt/'+debname+'/resources/app/'+rel,b,mode)
-  tar_entry(t,'./usr/bin/'+debname,f'#!/bin/sh\nexec /opt/{debname}/electron "$@"\n'.encode(),0o755)
-  tar_entry(t,'./usr/share/applications/'+debname+'.desktop',f'[Desktop Entry]\nName={name}\nExec={debname} %U\nIcon={debname}\nType=Application\nCategories=Game;\nTerminal=false\n'.encode())
-  tar_entry(t,'./usr/share/icons/hicolor/256x256/apps/'+debname+'.png',(root/'build/ambere.png' if name=='AmberE' else root/'public/brand/app-icon.png').read_bytes())
+    add('./opt/'+debname+'/'+info.filename,b,0o4755 if info.filename=='chrome-sandbox' else (mode or 0o644),link)
+  for rel,b,mode in stage_files(name,'linux-x64'):add('./opt/'+debname+'/resources/app/'+rel,b,mode)
+  add('./usr/bin/'+debname,f'#!/bin/sh\nexec /opt/{debname}/electron "$@"\n'.encode(),0o755)
+  add('./usr/share/applications/'+debname+'.desktop',f'[Desktop Entry]\nName={name}\nExec={debname} %U\nIcon={debname}\nType=Application\nCategories=Game;\nTerminal=false\n'.encode())
+  add('./usr/share/icons/hicolor/256x256/apps/'+debname+'.png',(root/'build/ambere.png' if name=='AmberE' else root/'public/brand/app-icon.png').read_bytes())
  out=base/f'{name}-{version}-linux-x64.deb'
  with out.open('wb') as f:
   f.write(b'!<arch>\n')
