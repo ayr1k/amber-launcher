@@ -1,0 +1,56 @@
+name: Linux release guard rehearsal
+on:
+  push:
+    branches: [task/1.8.1-linux-release-qa]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: prototype
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Exercise hosted Linux DNS isolation and source verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]
+          backup=$(mktemp)
+          cp /etc/hosts "$backup"
+          trap 'sudo cp "$backup" /etc/hosts; rm -f "$backup"' EXIT
+          printf '\n127.0.0.1 amber.ayuki-ayr1k.com ayuki-ayr1k.com ayr1k.github.io\n::1 amber.ayuki-ayr1k.com ayuki-ayr1k.com ayr1k.github.io\n' |
+            sudo tee -a /etc/hosts >/dev/null
+          dbus-run-session -- node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import {lookup} from 'node:dns/promises';
+          import {assertReviewedDirectRelease} from './scripts/curseforge-public-release180.mjs';
+          const env=Object.fromEntries(['HOME','PATH','DBUS_SESSION_BUS_ADDRESS'].filter(key=>process.env[key]).map(key=>[key,process.env[key]]));
+          const git=(...args)=>execFileSync('git',args,{env,encoding:'utf8'}).trim();
+          const sha=git('rev-parse','HEAD');
+          assert.equal(git('status','--porcelain'),'');
+          assertReviewedDirectRelease({...process.env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',
+            GITHUB_REF_TYPE:'branch',GITHUB_SHA:sha,GITHUB_WORKFLOW_SHA:sha,EXPECTED_SOURCE_SHA:sha,
+            AMBER_DIRECT_RELEASE_PLATFORM:'linux',AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID:'amber-cf-windows-owner-2026-12-04'
+          },sha,false);
+          console.log('Linux git checkout and attested configuration verified');
+          for(const domain of ['amber.ayuki-ayr1k.com','ayuki-ayr1k.com','ayr1k.github.io']) {
+            for(const family of [4,6]) {
+              try { console.log(domain,family,(await lookup(domain,{family})).address); }
+              catch(error) { console.log(domain,family,error.code); }
+            }
+            const all=await lookup(domain,{all:true});
+            assert.ok(all.some(row=>row.family===4&&row.address==='127.0.0.1'));
+            assert.ok(all.every(row=>row.address==='127.0.0.1'||row.address==='::1'));
+            console.log(domain,'all',JSON.stringify(all));
+          }
+          JS
