@@ -7,7 +7,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     defaults:
       run:
         working-directory: prototype
@@ -19,38 +19,42 @@ jobs:
         with:
           node-version: '24.22.3'
           package-manager-cache: false
-      - name: Exercise hosted Linux DNS isolation and source verification
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: '11.25.0'
+          package_json_file: prototype/package.json
+      - run: pnpm install --frozen-lockfile
+      - name: Exercise the exact installed-client preflight without credentials
         shell: bash
         run: |
           set -euo pipefail
           [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth dbus-x11 gnome-keyring
+          mkdir -p releases
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const source=readFileSync('scripts/qa-curseforge-mcim180.mjs','utf8');
+          const original="  const results = {};\n  await withAmberServiceBlocked(async () => {";
+          assert.ok(source.includes(original));
+          const probe=source
+            .replace(original,"  await withAmberServiceBlocked(async () => console.log('Exact Linux release guard passed'));\n  return;\n"+original)
+            .replace("from './qa-mcim-recent180.mjs'","from '../scripts/qa-mcim-recent180.mjs'")
+            .replace("from './curseforge-public-release180.mjs'","from '../scripts/curseforge-public-release180.mjs'")
+            .replace('  reportFailure(error);','  reportFailure(error); console.error(error.name,error.code,error.message);');
+          writeFileSync('releases/qa-linux-guard-rehearsal.mjs',probe);
+          JS
           backup=$(mktemp)
           cp /etc/hosts "$backup"
           trap 'sudo cp "$backup" /etc/hosts; rm -f "$backup"' EXIT
           printf '\n127.0.0.1 amber.ayuki-ayr1k.com ayuki-ayr1k.com ayr1k.github.io\n::1 amber.ayuki-ayr1k.com ayuki-ayr1k.com ayr1k.github.io\n' |
             sudo tee -a /etc/hosts >/dev/null
-          dbus-run-session -- node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import {execFileSync} from 'node:child_process';
-          import {lookup} from 'node:dns/promises';
-          import {assertReviewedDirectRelease} from './scripts/curseforge-public-release180.mjs';
-          const env=Object.fromEntries(['HOME','PATH','DBUS_SESSION_BUS_ADDRESS'].filter(key=>process.env[key]).map(key=>[key,process.env[key]]));
-          const git=(...args)=>execFileSync('git',args,{env,encoding:'utf8'}).trim();
-          const sha=git('rev-parse','HEAD');
-          assert.equal(git('status','--porcelain'),'');
-          assertReviewedDirectRelease({...process.env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',
-            GITHUB_REF_TYPE:'branch',GITHUB_SHA:sha,GITHUB_WORKFLOW_SHA:sha,EXPECTED_SOURCE_SHA:sha,
-            AMBER_DIRECT_RELEASE_PLATFORM:'linux',AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID:'amber-cf-windows-owner-2026-12-04'
-          },sha,false);
-          console.log('Linux git checkout and attested configuration verified');
-          for(const domain of ['amber.ayuki-ayr1k.com','ayuki-ayr1k.com','ayr1k.github.io']) {
-            for(const family of [4,6]) {
-              try { console.log(domain,family,(await lookup(domain,{family})).address); }
-              catch(error) { console.log(domain,family,error.code); }
-            }
-            const all=await lookup(domain,{all:true});
-            assert.ok(all.some(row=>row.family===4&&row.address==='127.0.0.1'));
-            assert.ok(all.every(row=>row.address==='127.0.0.1'||row.address==='::1'));
-            console.log(domain,'all',JSON.stringify(all));
-          }
-          JS
+          export GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main GITHUB_REF_TYPE=branch
+          export GITHUB_WORKFLOW_SHA="$GITHUB_SHA" EXPECTED_SOURCE_SHA="$GITHUB_SHA" AMBER_TASK_HEAD="$GITHUB_SHA"
+          export AMBER_CURSEFORGE_PUBLIC_CLIENT_APPROVAL_ID=amber-cf-windows-owner-2026-12-04
+          export AMBER_DIRECT_RELEASE_PLATFORM=linux AMBER_TEST_RUNNER=github-hosted XDG_CURRENT_DESKTOP=GNOME
+          xvfb-run -a dbus-run-session -- bash -euc '
+            printf "amber-ci\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            node releases/qa-linux-guard-rehearsal.mjs --protected-direct
+          '
