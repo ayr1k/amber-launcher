@@ -1,3 +1,9 @@
+# 1.8.1 release verification
+
+The two editions passed native Windows x64 and Ubuntu 24.04 x64 acceptance in the same protected run. With AMBER services unavailable and no user-supplied key, each installed launcher searched CurseForge, installed the official AppleSkin file for NeoForge 1.21.1, verified it and retained the enabled state after restart. Ubuntu also passed fresh install, startup and system keyring checks, plus preservation of test data during an upgrade. The upgrade fixture repackaged the verified 1.7.12 program and package metadata for dpkg. The release did not exercise every distribution, game version or account setup.
+
+[Protected build and acceptance](https://github.com/ayr1k/amber-launcher/actions/runs/47609065261)
+
 # 1.7.12 release verification
 
 Formal publication follows the approved merge of [PR #27](https://github.com/ayr1k/amber-launcher/pull/27) as `74dff190cb608f760edc583fbdf5791e4c0ae174`. Both task workflows passed at `5fb7793544d2bc248a3f86d2f79b9a3ec8a249dc`. [Windows and Linux checks](https://github.com/ayr1k/amber-launcher/actions/runs/46738196961) · [Windows PR installer and upgrade checks](https://github.com/ayr1k/amber-launcher/actions/runs/46738196898)

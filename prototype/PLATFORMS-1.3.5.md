@@ -1,8 +1,15 @@
 # Current AMBER downloads / 当前 AMBER 下载
 
-Install [AMBER 1.8.0 Windows x64 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe) on 64-bit Intel or AMD PCs. To upgrade from Windows 1.7.12, run it manually once. Check the [SHA-256 file](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/SHA256SUMS.txt) before installation. The [1.7.12 release](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12) still provides the Intel and Apple Silicon macOS ZIPs, the Linux x64 DEB and the experimental FreeBSD server and tools archive. See the historical setup and verification notes below.
+| Platform | Support | Download |
+| --- | --- | --- |
+| Windows x64 | Regular releases | [1.8.1 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-Setup-x64.exe) |
+| Linux x64 | Regular releases | [1.8.1 Debian / Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-linux-x64.deb) |
+| macOS | Limited support | [1.7.12 Intel ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-arm64.zip) |
+| FreeBSD amd64 | Archived experiment (servers and tools) | [1.7.12 TAR.GZ](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-freebsd-x64-experimental.tar.gz) |
 
-64 位 Intel 和 AMD Windows 电脑使用 [AMBER 1.8.0 安装包](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe)。从 Windows 1.7.12 升级时需手动运行安装包一次，安装前请核对 [SHA-256](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/SHA256SUMS.txt)。macOS 的 Intel 和 Apple 芯片 ZIP、Linux x64 DEB 及 FreeBSD 服务端和工具实验包继续从 [1.7.12 发行页](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12)下载。下文保留历史安装与验证记录。
+To move from an older version to 1.8.1, install the package for your edition and platform once. Older launchers skip the Windows/Linux release tag. Starting with 1.8.1, use **About → Check for updates** for subsequent compatible releases. Windows opens Setup after verification and confirmation. Linux opens the verified DEB with the system package manager.
+
+从旧版升级到 1.8.1 时，请手动安装一次对应版别和平台的安装包。旧版更新器会跳过本次 Windows／Linux 限定标签。安装 1.8.1 后，后续兼容版本可在**关于 → 检查更新**中下载并校验。确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。
 
 # 1.4.1 local packages / 本地测试包
 

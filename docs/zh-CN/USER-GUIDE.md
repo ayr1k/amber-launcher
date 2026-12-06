@@ -2,7 +2,7 @@
 
 [English](../USER-GUIDE.md)
 
-**下载启动器。** 安装 [AMBER 1.8.0 Windows x64](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe)。从 Windows 1.7.12 升级时手动运行此安装包一次。macOS、Linux 和 FreeBSD 实验包继续使用 [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12)。查看[分平台下载页](https://ayr1k.github.io/#/download)。
+**下载启动器。** [1.8.1 发行页](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.1-windows-linux)提供 Windows x64 Setup 和 Debian／Ubuntu x64 DEB。macOS 有限支持与 FreeBSD 历史实验包可从 [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12) 获取。完整安装包和香港镜像入口见[分平台下载页](https://amber.ayuki-ayr1k.com/#/download)。
 
 **首次使用：** 选择语言和游戏数据位置。AMBER 引导前往账号页验证 Minecraft Java 版正版资格；可跳过以管理实例，但未验证资格不能启动。AmberE 可以直接创建离线身份，也支持第三方账号，不提供微软登录。两个版本使用独立数据目录。
 
@@ -10,7 +10,7 @@
 
 **安装：** 点击创建，选择 Minecraft 版本，再选择兼容组件和名称。禁用项说明不兼容原因。AMBER 准备 Java 并校验下载。失败时前往任务中心重试，复用已校验文件；完整安装计划可跨重启继续。
 
-**下载内容：** 先选择目标实例，再浏览 Modrinth 或 CurseForge。Windows 1.8.0 在内容页切换到 CurseForge 后，可以搜索、打开详情并选择兼容版本。启动器直接连接 CurseForge 下载获准文件，安装前校验大小及摘要。搜索、分类和排序会保留游戏与加载器兼容条件。必需依赖默认勾选，可在警告下取消；可选依赖默认不勾选。确认变更预览后安装。光影需要对应加载支持，作者元数据不能保证所有运行组合。
+**下载内容：** 先选择目标实例，再浏览 Modrinth 或 CurseForge。Windows 和 Linux 1.8.1 在内容页切换到 CurseForge 后，可以搜索、打开详情并选择兼容版本。启动器直接连接 CurseForge 下载获准文件，安装前校验大小及摘要。搜索、分类和排序会保留游戏与加载器兼容条件。必需依赖默认勾选，可在警告下取消；可选依赖默认不勾选。确认变更预览后安装。光影需要对应加载支持，作者元数据不能保证所有运行组合。
 
 **管理：** 筛选、批量启停与移除内容，导入本地 JAR/LiteMod，检查兼容更新并锁定版本。操作记录可恢复适用的内容变更，保护外部修改；旧内容记录不恢复存档与配置；实例工作台另行记录受支持的配置变化。
 
@@ -20,7 +20,7 @@
 
 **语言与外观：** 设置内即时切换语言、导入语言包、选择主题与圆角、本地背景、透明度、布局和减少动画。用户/项目名称不变，可用本地化关键词查找设置。
 
-**更新。** 在「关于」检查 GitHub 发行版，确认后才安装支持的更新。1.7.12 的稳定更新会过滤 `v1.8.0-windows`，即使 GitHub 将它标为最新版。从 Windows 1.7.12 升级请使用上面的安装包。升级前先退出游戏并结束当前任务。
+**更新。** 从旧版升级到 1.8.1 时，请手动安装一次对应版别和平台的安装包。旧版更新器会跳过本次 Windows／Linux 限定标签。安装 1.8.1 后，后续兼容版本可在**关于 → 检查更新**中下载并校验。确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。升级前请退出游戏并结束当前任务。参阅[更新源说明](UPDATE-SOURCES-1.7.5.md)。
 
 ## 窗口外观与隐私工具
 
@@ -426,6 +426,6 @@ Windows 窗口修复仅作用于实际游戏创建。初始化／音频、可见
 
 ## 1.8.0 AmberLink 与 SDK 2.0
 
-在 Windows 1.8.0 中打开**设置 → AmberLink**，安装 Windows 配套程序并开始配对。使用 Windows 1.7.12 时，单独运行配套安装包并选择已安装的版别。从 [AmberLink 下载页](https://ayr1k.github.io/#/amberlink)获取 Windows 安装包和正式签名 Android APK。下载二维码用于打开下载页，另一个一次性二维码用于配对手机。Android 预览版可与正式版并存，首次使用正式版需重新配对。
+在 Windows 1.8.0 或更新版本中打开**设置 → AmberLink**，安装 Windows 配套程序并开始配对。使用 Windows 1.7.12 时，单独运行配套安装包并选择已安装的版别。从 [AmberLink 下载页](https://ayr1k.github.io/#/amberlink)获取 Windows 安装包和正式签名 Android APK。下载二维码用于打开下载页，另一个一次性二维码用于配对手机。Android 预览版可与正式版并存，首次使用正式版需重新配对。
 
 [SDK 2.0](../../prototype/desktop/plugin-kit/AUTHOR.md)增加独立离线内容源、大型随包资源和可取消的插件后台任务。在开发者模式中启用社区插件并按需授权。在实例的内容页选择兼容版本，确认安装计划后提交任务。

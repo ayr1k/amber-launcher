@@ -1,5 +1,13 @@
 # CurseForge release access
 
+## Direct installation in 1.8.1
+
+On Windows x64 and Linux x64, both public launchers use their approved app configuration to reach the official CurseForge API and CDN. Users can search, choose a compatible file and install it from the content page without entering their own key or reaching an AMBER service. The launcher checks author distribution permission and file integrity. The official file page and local import are fallback options.
+
+The [protected 1.8.1 acceptance](https://github.com/ayr1k/amber-launcher/actions/runs/47609065261) verified this path with the official AppleSkin file for NeoForge 1.21.1 in all four installed launcher combinations. See the [release build guide](RELEASE-BUILD.md#windows-and-linux-releases-from-181) for the release process.
+
+## Earlier backend and staging design
+
 AMBER and AmberE use the existing CurseForge browse, details, versions and install views. Private builds can use a directly authorized runtime credential. Public builds refuse packaging without a protected build environment and a configured provider approval record. The build embeds only the pinned AMBER route and its non-secret approval reference. The old client credential is unavailable to public packaging.
 
 The review build pins `https://amber-relay.invalid/api/curseforge/v1/`. Public packaging rejects that pin. `prototype/worker/curseforge-staging-relay180.mjs` binds the existing Node handler and the real CDN adapter to an ephemeral Windows preview session on `127.0.0.1`. It accepts only the session proof and the reviewed AppleSkin project and file. The service validates official metadata and uses the same download transport as the upstream staging smoke. Production needs its own reviewed mount, provider approval, trusted audience and region policy, and egress. Application code must never derive location from a fabricated or client-supplied header.

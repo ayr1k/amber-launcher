@@ -1,4 +1,16 @@
-# Fixed source release preparation
+# Release preparation
+
+## Windows and Linux releases from 1.8.1
+
+Use the [Windows and Linux release workflow](https://github.com/ayr1k/amber-launcher/actions/workflows/release-windows-linux181.yml) from the reviewed `main` commit with the exact AMBER and AmberE source SHAs. The AmberE source projection must bind to that AMBER commit and tree. Keep the existing `amber-release-build` review and require the documented authorization to cover both platforms and editions. Use a temporary directory outside the checkout for the Linux Electron runtime cache.
+
+Verify the exact installers for both editions on Windows and Linux. Exercise a real CurseForge download and installation with AMBER services unavailable and no user-supplied key. Verify the same installed file is enabled after restart. On Linux, also verify a fresh install and an upgrade that preserves existing data. Seal the two drafts only after both platforms pass in the same run. Compare the published installer digests with the approved batch before updating the website and Hong Kong mirror. The [1.8.1 protected run](https://github.com/ayr1k/amber-launcher/actions/runs/47609065261) records this validation.
+
+For a Windows/Linux-only release, use a platform-specific stable tag such as `v1.8.1-windows-linux`. Older clients look for a numeric stable tag and could offer a release with no compatible installer on macOS. Keep the download catalogue on the latest compatible version for each platform. Version 1.8.1 is the first client in this release line that recognizes the Windows/Linux tag.
+
+For each subsequent release, test the previous public launcher on both supported platforms and editions. Start from **About → Check for updates**, select the matching installer, download and verify it, confirm installation, then reopen the launcher to verify the version and retained data. Check both GitHub and the Hong Kong update source, and confirm the older macOS client receives no Windows/Linux update.
+
+## Earlier release workflows
 
 See [CurseForge integration](CURSEFORGE-ACCESS.md). Use .github/workflows/release-verify.yml with the reviewed exact source SHA. The manual workflow must be present on the default branch before it can be dispatched. The default workflow, main-branch CI and pull requests build verification artifacts without a bundled CurseForge key. GitHub stores them as Actions artifacts. Packaging does not publish a Release.
 

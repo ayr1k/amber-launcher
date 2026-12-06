@@ -1,6 +1,6 @@
 ## 1.8.1（Windows x64 与 Linux x64）
 
-- 恢复 Windows x64 安装包和 Debian／Ubuntu x64 DEB 的常规发布。旧版用户请安装一次同版别安装包。macOS 有限支持与 FreeBSD 历史实验包可继续下载 1.7.12。
+- [1.8.1 发行页](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.1-windows-linux)提供 Windows x64 Setup 和 Debian／Ubuntu x64 DEB。旧版首次升级需手动安装同版别安装包，1.8.1 起可在「关于」检查后续兼容更新。macOS 有限支持与 FreeBSD 历史实验包可从 1.7.12 获取。
 - 精简安装包内冗余文件，将部分工作移出启动流程，并优化内部下载。
 - 内容下载在小窗口内显示更多条目。只有结果列表滚动，翻页按钮保持可见。
 
