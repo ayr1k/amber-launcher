@@ -471,7 +471,12 @@ async function withAmberServiceBlocked(test) {
     }
   };
   if (linux) {
-    await confirmBlock();
+    phase = 'verify AMBER service DNS isolation on Linux';
+    for (const domain of domains) {
+      const addresses = await lookup(domain,{all:true});
+      assert.ok(addresses.some(row=>row.family===4&&row.address==='127.0.0.1'));
+      assert.ok(addresses.every(row=>row.address==='127.0.0.1'||row.address==='::1'));
+    }
     return test();
   }
   const hosts = join(process.env.SystemRoot,'System32','drivers','etc','hosts');
@@ -524,6 +529,7 @@ async function directSetup(live) {
     assert.ok(!Object.hasOwn(process.env,key),'The installed-app acceptance must receive no credential or relay override');
   }
   if (live) {
+    phase = 'verify reviewed source and authorization before installed-app acceptance';
     const git = async (...args) => (await run('git',args,{env:allowedEnvironment(),windowsHide:true,timeout:10000})).stdout.trim();
     const sha = assertReviewedDirectRelease(process.env,await git('rev-parse','HEAD'),Boolean(await git('status','--porcelain')));
     const productSha = process.env.AMBER_RECOVER_DRAFT === 'true'
@@ -533,6 +539,7 @@ async function directSetup(live) {
   }
   const edition = process.argv.find(arg=>arg.startsWith('--direct-edition='))?.split('=')[1];
   if (edition) {
+    phase = edition + ' prepare the native acceptance profile';
     assert.ok(['AMBER','AmberE'].includes(edition),'Unknown direct acceptance edition');
     return verifyDirectEdition(live,edition);
   }
@@ -678,7 +685,7 @@ function reportFailure(error) {
     .test(error?.message) ? ' (' + error.message + ')' : '';
   const kind = error?.name === 'TimeoutError' ? 'timeout' : error?.name === 'AssertionError' ? 'assertion' : 'execution';
   const code = typeof error?.code === 'number' ? ' exit=' + error.code :
-    /^(?:ENOENT|EACCES|EPERM|ENAMETOOLONG|ERR_INVALID_ARG_TYPE|ERR_ASSERTION)$/.test(error?.code ?? '') ? ' code=' + error.code : '';
+    /^(?:ENOENT|EACCES|EPERM|ENAMETOOLONG|ENOTFOUND|EAI_AGAIN|EAI_ADDRFAMILY|ERR_INVALID_ARG_TYPE|ERR_ASSERTION)$/.test(error?.code ?? '') ? ' code=' + error.code : '';
   console.error('CurseForge '+platform+' acceptance stopped at ' + phase + notice + ' [' + kind + code + '].');
 }
 

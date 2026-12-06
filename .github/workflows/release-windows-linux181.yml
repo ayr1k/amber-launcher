@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: amber-181-release
@@ -54,6 +55,8 @@ jobs:
           node-version: '24.22.3'
           package-manager-cache: false
       - name: Check reviewed source and protected release environment
+        env:
+          AMBER_RELEASE_PROTECTION_TOKEN: ${{ github.token }}
         run: node scripts/curseforge-public-release180.mjs
       - name: Check the immutable AmberE source link
         run: node scripts/stage-release181.mjs --check-source
@@ -123,6 +126,8 @@ jobs:
           node-version: '24.22.3'
           package-manager-cache: false
       - name: Recheck reviewed source and protected release environment
+        env:
+          AMBER_RELEASE_PROTECTION_TOKEN: ${{ github.token }}
         run: node scripts/curseforge-public-release180.mjs
       - name: Seal draft inventory and checksums after both platforms pass
         env:
