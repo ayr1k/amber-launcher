@@ -85,6 +85,7 @@ jobs:
       - name: Build both Linux public installers
         if: matrix.platform == 'linux'
         env:
+          AMBER_PLATFORM_CACHE: ${{ runner.temp }}/amber-181-platform-cache
           AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL }}
           AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING }}
         run: node scripts/package-editions.mjs --linux-stage --public --curseforge-public-direct
