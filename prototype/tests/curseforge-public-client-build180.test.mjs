@@ -208,19 +208,23 @@ test('release protection requires current main, environment reviewers and an exa
   };
   const envPoint = '/environments/amber-release-build';
   const policyPoint = envPoint + '/deployment-branch-policies';
-  const makeFetch = (changes = {}) => async (address,options) => {
+  const makeFetch = (changes = {}, token) => async (address,options) => {
     const url = new URL(address);
     assert.equal(url.origin,'https://api.github.com');
     assert.ok(url.pathname.startsWith('/repos/ayr1k/amber-launcher/'));
     assert.equal(options.redirect,'error');
     assert.equal(options.credentials,'omit');
-    assert.equal('Authorization' in options.headers,false);
+    assert.equal(options.headers.Authorization,token ? 'Bearer ' + token : undefined);
     const route = url.pathname.slice('/repos/ayr1k/amber-launcher'.length);
     const response = (Object.hasOwn(changes,route) ? changes : responses)[route];
     assert.notEqual(response,undefined);
     return response===null ? new Response(null,{status:404}) : Response.json(response);
   };
   await assertDirectReleaseProtection(sha,makeFetch());
+  const token = 'synthetic-github-read-token';
+  await assertDirectReleaseProtection(sha,makeFetch({},token),token);
+  await assert.rejects(assertDirectReleaseProtection(sha,makeFetch({[envPoint]:null},token),token),
+    error=>error.message.includes('environment: HTTP 404')&&!error.message.includes(token));
   await assert.rejects(assertDirectReleaseProtection(sha,makeFetch({'/branches/main':{commit:{sha:'b'.repeat(40)}}})),/no longer the main/);
   await assert.rejects(assertDirectReleaseProtection(sha,makeFetch({[envPoint]:null})),/verify current GitHub release protection/);
   for (const changes of [

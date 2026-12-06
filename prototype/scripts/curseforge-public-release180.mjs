@@ -25,24 +25,34 @@ export function assertReviewedDirectRelease(env, checkoutSha, dirty, approvals) 
   return sha;
 }
 
-export async function assertDirectReleaseProtection(sha, fetcher = fetch) {
-  async function read(url) {
+export async function assertDirectReleaseProtection(sha, fetcher = fetch, token) {
+  const headers = {Accept:'application/vnd.github+json'};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  async function read(label, url) {
+    let response;
     try {
-      const response = await fetcher(url,{
+      response = await fetcher(url,{
         method:'GET',redirect:'error',credentials:'omit',cache:'no-store',
-        headers:{Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(12000)
+        headers,signal:AbortSignal.timeout(12000)
       });
-      if (!response.ok) throw Error();
+    } catch {
+      throw Error('Unable to verify current GitHub release protection (' + label + ': request failed).');
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw Error('Unable to verify current GitHub release protection (' + label + ': HTTP ' + response.status + ').');
+    }
+    try {
       return await response.json();
     } catch {
-      throw Error('Unable to verify current GitHub release protection.');
+      throw Error('Unable to verify current GitHub release protection (' + label + ': invalid response).');
     }
   }
 
   const [main, environment, policies] = await Promise.all([
-    read(api + '/branches/main'),
-    read(releaseEnvironment),
-    read(releaseEnvironment + '/deployment-branch-policies?per_page=100')
+    read('main branch',api + '/branches/main'),
+    read('environment',releaseEnvironment),
+    read('environment branch policies',releaseEnvironment + '/deployment-branch-policies?per_page=100')
   ]);
   if (main?.commit?.sha !== sha) throw Error('The reviewed release SHA is no longer the main branch head.');
   const reviewers = environment?.protection_rules?.find(rule=>rule.type==='required_reviewers')?.reviewers;
@@ -56,10 +66,12 @@ export async function assertDirectReleaseProtection(sha, fetcher = fetch) {
 }
 
 if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
+  const token = process.env.AMBER_RELEASE_PROTECTION_TOKEN;
+  delete process.env.AMBER_RELEASE_PROTECTION_TOKEN;
   try {
     const git = (...args) => execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
     const sha = assertReviewedDirectRelease(process.env,git('rev-parse','HEAD'),Boolean(git('status','--porcelain')));
-    await assertDirectReleaseProtection(sha);
+    await assertDirectReleaseProtection(sha,fetch,token);
     console.log('Reviewed direct release source and protection verified.');
   } catch (error) {
     console.error(error.message);
