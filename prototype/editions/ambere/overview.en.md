@@ -3,7 +3,7 @@
 <p align="center"><strong>Offline and third-party identities. Your own adventure.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/AmberE/releases/tag/v1.7.12"><img src="https://img.shields.io/badge/release-1.7.12-e9b53d?style=flat-square" alt="Release" /></a>
+  <a href="https://github.com/ayr1k/AmberE/releases/tag/v1.8.1-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.1-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-527b68?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ayr1k/AmberE/actions/workflows/windows.yml"><img src="https://github.com/ayr1k/AmberE/actions/workflows/windows.yml/badge.svg" alt="Build" /></a>
   <a href="https://amber.ayuki-ayr1k.com/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
@@ -23,19 +23,17 @@ An independent Minecraft: Java Edition launcher bringing instances, content, the
   </tr>
 </table>
 
-Public AMBER 1.2.1 theme previews using demonstration data; these themes also work with AmberE. Click to enlarge. See the 1.7.12 notes below for current features and platform availability.
+Public AMBER 1.2.1 theme previews use demonstration data. These themes also work with AmberE. Click to enlarge.
 
 ## Overview
 
 AmberE is an independent distribution for Minecraft: Java Edition, providing offline and third-party accounts. It is maintained from the shared AMBER codebase under MPL-2.0, with its own application identity, data directory and update repository. It does not offer Microsoft sign-in or include a Microsoft application Client ID.
 
-## 1.7.12
+## 1.8.1 for Windows x64 and Linux x64
 
-Community SDK 1.1 adds plugin settings, charts, filterable tables and a playtime example. This launcher release also prepares host compatibility for the upcoming AmberLink companion.
+Regular Windows x64 and Linux x64 releases resume. This release reduces package size, improves startup and downloads, and fits more items in the content list in smaller windows.
 
-Windows/macOS/Linux/FreeBSD packages share version 1.7.12. Native macOS/Linux acceptance is pending; FreeBSD is experimental server/tools-only.
-
-Windows x64 release with additional platform downloads. [Download the installer, source and checksums](https://github.com/ayr1k/AmberE/releases/tag/v1.7.12). Includes instance management, content recommendations, mod updates, backups and recovery.
+Windows and Linux 1.8.1 connect to official CurseForge services for search, details and installation. The launcher respects authors' distribution choices and verifies downloadable files before installing them.
 
 - Offline identities and HTTPS third-party authentication, with system credential protection for saved credentials.
 - Isolated game instances; Java and loader installation; mod search, dependencies, updates and bulk management.
@@ -45,13 +43,26 @@ Windows x64 release with additional platform downloads. [Download the installer,
 
 ## Install and update
 
-Verify the SHA-256 checksum and run the Setup executable. Use a separate program folder and close AmberE and Minecraft before upgrading. The installer offers Chinese and English and is currently unsigned. Uninstalling preserves game data.
+Download the [Windows x64 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-Setup-x64.exe) or the [Debian/Ubuntu x64 DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-linux-x64.deb). Check the [published SHA-256 checksums](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/SHA256SUMS.txt) before installing. Close the launcher and games and back up important worlds before upgrading.
+
+To move from an older version to 1.8.1, install the package for your edition and platform once. Older launchers skip the Windows/Linux release tag. Starting with 1.8.1, use **About → Check for updates** for subsequent compatible releases. Windows opens Setup after verification and confirmation. Linux opens the verified DEB with the system package manager.
+
+The Windows installer offers Chinese and English and is unsigned. Uninstalling preserves game data.
 
 Offline and third-party identities do not grant Minecraft ownership or official online-service access. Obtain the game legitimately. Third-party providers may have their own requirements. AmberE is not an official Mojang or Microsoft product and does not claim Microsoft API approval.
 
 ## Platforms and verification
 
-Windows x64: EXE; macOS Intel / Apple Silicon: separate ZIPs; Linux x64: DEB. macOS needs device testing; Linux needs full desktop/keyring and gameplay testing. FreeBSD amd64 is an experimental server/tools bundle only. Packages are unsigned and macOS is not notarized. See [setup and limitations](prototype/PLATFORMS-1.3.5.md) and the [platform downloads](https://amber.ayuki-ayr1k.com/#/download?product=ambere).
+| Platform | Support | Download |
+| --- | --- | --- |
+| Windows x64 | Regular releases | [1.8.1 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-Setup-x64.exe) |
+| Linux x64 | Regular releases | [1.8.1 Debian / Ubuntu DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-linux-x64.deb) |
+| macOS | Limited support | [1.7.12 Intel ZIP](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon ZIP](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-mac-arm64.zip) |
+| FreeBSD amd64 | Archived experiment (servers and tools) | [1.7.12 TAR.GZ](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-freebsd-x64-experimental.tar.gz) |
+
+See [verification and limits](docs/TESTING.md) and the [platform downloads](https://amber.ayuki-ayr1k.com/#/download?product=ambere). The [release page](https://github.com/ayr1k/AmberE/releases/tag/v1.8.1-windows-linux) includes the source for 1.8.1.
+
+The archived macOS packages are unsigned and not notarized.
 
 ## Documentation
 

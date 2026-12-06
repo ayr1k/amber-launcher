@@ -1,3 +1,9 @@
+# 1.8.1 发布验证
+
+同一批受保护构建中的两版启动器通过了 Windows x64 和 Ubuntu 24.04 x64 原生验收。AMBER 服务不可用时，无需用户填写 Key，即可在 CurseForge 搜索、下载、校验并安装 NeoForge 1.21.1 的官方 AppleSkin 文件，重启后仍保持启用。Ubuntu 还通过首次安装、启动、系统密钥库和升级测试数据保留检查。升级夹具保留已校验的 1.7.12 程序及包元数据，重新封装以供 dpkg 安装。本次验收覆盖上述环境和流程。
+
+[正式构建与验收记录](https://github.com/ayr1k/amber-launcher/actions/runs/47609065261)
+
 # 1.7.12 发布验证
 
 正式发布基于 [PR #27](https://github.com/ayr1k/amber-launcher/pull/27) 的合并提交 `74dff190cb608f760edc583fbdf5791e4c0ae174`。任务提交 `5fb7793544d2bc248a3f86d2f79b9a3ec8a249dc` 的两项工作流均已通过。[Windows 和 Linux 检查](https://github.com/ayr1k/amber-launcher/actions/runs/46738196961) · [Windows 测试安装包及升级验证](https://github.com/ayr1k/amber-launcher/actions/runs/46738196898)

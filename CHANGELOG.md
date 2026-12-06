@@ -1,6 +1,6 @@
 ## 1.8.1 (Windows x64 and Linux x64)
 
-- Regular releases cover Windows x64 Setup and a Debian/Ubuntu x64 DEB. Install the package for your edition once to migrate from an older release. Version 1.7.12 remains the download for limited macOS support and the archived FreeBSD experiment.
+- [Version 1.8.1](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.1-windows-linux) provides a Windows x64 Setup and a Debian/Ubuntu x64 DEB. Install the matching package once when moving from an older release. Starting with 1.8.1, check About for subsequent compatible updates. Limited macOS support and archived FreeBSD packages are available from 1.7.12.
 - Remove redundant installer files, defer work outside the startup path, and improve download handling.
 - Fit more projects in smaller Content Download windows. The results scroll within the list and pagination remains visible.
 

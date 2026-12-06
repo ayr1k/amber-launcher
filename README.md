@@ -8,7 +8,7 @@
 <p align="center"><strong>Your world. Your way.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.0-windows"><img src="https://img.shields.io/badge/Windows%20x64-1.8.0-e9b53d?style=flat-square" alt="Windows x64 1.8.0" /></a>
+  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.1-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.1-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-527b68?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml"><img src="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml/badge.svg" alt="Build" /></a>
   <a href="https://ayr1k.github.io/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
@@ -34,9 +34,9 @@ These screenshots show the Alloy and Nocturne themes in AMBER 1.2.1 with demonst
 
 AMBER is an independent launcher for Minecraft: Java Edition. It keeps game instances separate and brings installation, mod management, recovery and launch settings into one workspace. Project-owned source is licensed under MPL-2.0.
 
-## 1.8.0 for Windows x64
+## 1.8.1 for Windows x64 and Linux x64
 
-- The Windows release connects directly to CurseForge for search, project details, compatible versions and installation. It respects author distribution settings and verifies files before installing.
+- Windows and Linux 1.8.1 connect to official CurseForge services for search, details and installation. The launcher respects authors' distribution choices and verifies downloadable files before installing them.
 - Use **Settings → AmberLink** to install the Windows companion and start pairing. Get the signed Android app from the [AmberLink download page](https://ayr1k.github.io/#/amberlink).
 - [Community SDK 2.0](prototype/desktop/plugin-kit/AUTHOR.md) supports independent content catalogues and large plugin assets. Existing SDK 1.0 and 1.1 plugins keep their permissions and storage.
 
@@ -53,9 +53,11 @@ AMBER is an independent launcher for Minecraft: Java Edition. It keeps game inst
 
 ## Install
 
-Get [AMBER 1.8.0 Setup for Windows x64](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe) for 64-bit Intel or AMD PCs. To upgrade from Windows 1.7.12, download and run this Setup once. The older in-app stable updater skips this platform-specific release. The installer offers Chinese and English and is unsigned. Close games and AMBER before upgrading and back up important worlds. Uninstalling the launcher preserves game data.
+Download the [Windows x64 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-Setup-x64.exe) or the [Debian/Ubuntu x64 DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-linux-x64.deb). Check the [published SHA-256 checksums](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/SHA256SUMS.txt) before installing. Close the launcher and games and back up important worlds before upgrading.
 
-Verify the installer against the [published SHA-256 checksums](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/SHA256SUMS.txt). The AMBER 1.8.0 Setup SHA-256 is `9c1e193d27b45980d7c5033045550336fc27bf7e443a80e8b829e95bf72d6a88`.
+To move from an older version to 1.8.1, install the package for your edition and platform once. Older launchers skip the Windows/Linux release tag. Starting with 1.8.1, use **About → Check for updates** for subsequent compatible releases. Windows opens Setup after verification and confirmation. Linux opens the verified DEB with the system package manager.
+
+The Windows Setup offers Chinese and English and is unsigned. Uninstalling the launcher preserves game data.
 
 ## Account status
 
@@ -65,14 +67,16 @@ Third-party services require separate live validation. Offline mode does not gra
 
 ## Platforms and verification
 
-| Platform | Download |
-| --- | --- |
-| Windows x64 | [1.8.0 release, Setup and checksums](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.0-windows) |
-| macOS | [1.7.12 Intel x64 ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon arm64 ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-arm64.zip) |
-| Linux x64 | [1.7.12 Debian/Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-linux-x64.deb) |
-| FreeBSD amd64 | [1.7.12 experimental server and tools TAR.GZ](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-freebsd-x64-experimental.tar.gz) |
+| Platform | Support | Download |
+| --- | --- | --- |
+| Windows x64 | Regular releases | [1.8.1 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-Setup-x64.exe) |
+| Linux x64 | Regular releases | [1.8.1 Debian / Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-linux-x64.deb) |
+| macOS | Limited support | [1.7.12 Intel ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-arm64.zip) |
+| FreeBSD amd64 | Archived experiment (servers and tools) | [1.7.12 TAR.GZ](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-freebsd-x64-experimental.tar.gz) |
 
-macOS still needs device testing. Linux still needs full desktop, keyring and gameplay testing. The macOS bundles are unsigned and not notarized. See [platform setup and limits](prototype/PLATFORMS-1.3.5.md) and the [platform downloads](https://ayr1k.github.io/#/download).
+Linux 1.8.1 was verified on Ubuntu 24.04 for installation, upgrade and CurseForge. See [verification and limits](docs/TESTING.md) and the [platform downloads](https://amber.ayuki-ayr1k.com/#/download).
+
+The archived macOS packages are unsigned and not notarized.
 
 ## Documentation
 

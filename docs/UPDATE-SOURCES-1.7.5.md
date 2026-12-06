@@ -1,6 +1,6 @@
-# Update sources 1.7.5
+# Update sources
 
-**Windows 1.8.0.** The 1.7.12 stable updater filters out `v1.8.0-windows` with either source, even if GitHub marks it Latest. Upgrade Windows by running the [1.8.0 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe) once. macOS and Linux stay on the numeric [1.7.12 release](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12). Get the experimental FreeBSD package from that same release page.
+**Upgrading to 1.8.1.** To move from an older version to 1.8.1, install the package for your edition and platform once. Older launchers skip the Windows/Linux release tag. Starting with 1.8.1, use **About → Check for updates** for subsequent compatible releases. Windows opens Setup after verification and confirmation. Linux opens the verified DEB with the system package manager. [Platform downloads](https://amber.ayuki-ayr1k.com/#/download).
 
 GitHub global is the existing/default choice, generally suitable overseas; mainland China connectivity may be limited. The official Hong Kong, China mirror provides another route for mainland China and nearby regions. Speed depends on the network and synchronization can lag. There is no IP routing, automatic source switch or speed promise.
 

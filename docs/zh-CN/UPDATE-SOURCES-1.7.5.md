@@ -1,6 +1,6 @@
-# 1.7.5 更新源
+# 更新源
 
-**Windows 1.8.0。** 1.7.12 的应用内稳定更新在两个源上都会过滤 `v1.8.0-windows`，即使 GitHub 将它标为最新版。升级 Windows 请手动运行 [1.8.0 安装包](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.0-windows/AMBER-1.8.0-Setup-x64.exe)一次。macOS、Linux 继续使用数字版本 [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12)，FreeBSD 实验包也从该发行页手动下载。
+**1.8.1 升级。** 从旧版升级到 1.8.1 时，请手动安装一次对应版别和平台的安装包。旧版更新器会跳过本次 Windows／Linux 限定标签。安装 1.8.1 后，后续兼容版本可在**关于 → 检查更新**中下载并校验。确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。[分平台下载页](https://amber.ayuki-ayr1k.com/#/download)。
 
 GitHub 全球源保留为旧用户默认，一般适合海外，国内连接可能受限。官方镜像位于中国香港，为大陆及周边提供另一线路；速度取决于网络，可能同步延迟。不会按 IP 分流、承诺速度或静默换源。
 

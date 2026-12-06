@@ -1,3 +1,7 @@
+# 1.8.1 release verification
+
+See the [current verification and known limits](https://github.com/ayr1k/amber-launcher/blob/main/docs/TESTING.md) for Windows x64 and Ubuntu 24.04 x64 acceptance. The following sections record earlier releases.
+
 # 1.7.12 release verification
 
 Formal publication follows the approved merge of [PR #27](https://github.com/ayr1k/amber-launcher/pull/27) as `74dff190cb608f760edc583fbdf5791e4c0ae174`. Both task workflows passed at `5fb7793544d2bc248a3f86d2f79b9a3ec8a249dc`. [Windows and Linux checks](https://github.com/ayr1k/amber-launcher/actions/runs/46738196961) · [Windows PR installer and upgrade checks](https://github.com/ayr1k/amber-launcher/actions/runs/46738196898)

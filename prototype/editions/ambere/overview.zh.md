@@ -3,7 +3,7 @@
 <p align="center"><strong>离线与第三方身份，独立的冒险空间。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/AmberE/releases/tag/v1.7.12"><img src="https://img.shields.io/badge/release-1.7.12-e9b53d?style=flat-square" alt="Release" /></a>
+  <a href="https://github.com/ayr1k/AmberE/releases/tag/v1.8.1-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.1-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.1" /></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-527b68?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ayr1k/AmberE/actions/workflows/windows.yml"><img src="https://github.com/ayr1k/AmberE/actions/workflows/windows.yml/badge.svg" alt="Build" /></a>
   <a href="https://amber.ayuki-ayr1k.com/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
@@ -23,19 +23,17 @@
   </tr>
 </table>
 
-截图来自公开的 AMBER 1.2.1 主题展示，使用演示数据；主题同样适用于 AmberE。点击可查看大图，当前功能与平台范围以 1.7.12 说明为准。
+截图来自公开的 AMBER 1.2.1 主题展示，使用演示数据。主题同样适用于 AmberE。点击可查看大图。
 
 ## 项目简介
 
 AmberE 是面向 Minecraft Java 版的独立发行项目，提供离线和第三方账号。基于 AMBER 共用代码维护，采用 MPL-2.0，并使用独立应用身份、数据目录和更新仓库。不提供微软登录，不内置微软应用 Client ID。
 
-## 1.7.12
+## 1.8.1 Windows x64 与 Linux x64
 
-社区 SDK 1.1 增加插件设置、图表、可筛选表格和游玩统计示例。本版启动器也为后续的 AmberLink 配套程序做好宿主适配。
+恢复 Windows x64 和 Linux x64 常规发布。精简安装包、改善启动和下载，并让内容下载列表在小窗口显示更多条目。
 
-Windows/macOS/Linux/FreeBSD 均提供 1.7.12；macOS/Linux 待对应真机验收，FreeBSD 仅实验性服务端/工具。
-
-提供 Windows x64 正式安装包及其他平台下载。[下载安装包、源码和校验文件](https://github.com/ayr1k/AmberE/releases/tag/v1.7.12)。支持实例管理、内容推荐、模组更新、备份与异常恢复。
+Windows 和 Linux 1.8.1 可直接使用 CurseForge 官方服务搜索、查看详情和安装。启动器遵守作者的分发设置，并在安装前校验可分发文件。
 
 - 离线身份与 HTTPS 第三方认证，保存的凭据由系统密钥库保护。
 - 独立游戏实例、Java 与加载器安装、模组搜索、依赖选择、更新和批量管理。
@@ -45,13 +43,26 @@ Windows/macOS/Linux/FreeBSD 均提供 1.7.12；macOS/Linux 待对应真机验收
 
 ## 安装与更新
 
-校验 SHA-256 后运行 Setup 安装包。使用独立程序目录，升级前退出 AmberE 与 Minecraft。安装器可选中英文，目前未签名；卸载保留游戏数据。
+下载 [Windows x64 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-Setup-x64.exe) 或 [Debian／Ubuntu x64 DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-linux-x64.deb)。安装前请核对[发行页的 SHA-256 校验文件](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/SHA256SUMS.txt)。升级前请退出启动器和游戏，并备份重要存档。
+
+从旧版升级到 1.8.1 时，请手动安装一次对应版别和平台的安装包。旧版更新器会跳过本次 Windows／Linux 限定标签。安装 1.8.1 后，后续兼容版本可在**关于 → 检查更新**中下载并校验。确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。
+
+Windows 安装器可选中英文，当前未签名。卸载保留游戏数据。
 
 离线和第三方身份不授予游戏所有权或官方在线服务权限，请合法取得游戏；第三方服务可能有自己的要求。AmberE 非 Mojang 或微软官方产品，不宣称已获微软 API 批准。
 
 ## 平台下载与验证范围
 
-Windows x64：EXE；macOS Intel / Apple Silicon：独立 ZIP；Linux x64：DEB。macOS 尚未实机测试，Linux 尚需完整桌面/密钥库及游戏测试。FreeBSD amd64 仅为服务端与工具实验包。全部包未签名，macOS 未公证。查看[安装步骤与已知限制](../../prototype/PLATFORMS-1.3.5.md)及 [多平台下载页](https://amber.ayuki-ayr1k.com/#/download?product=ambere)。
+| 平台 | 支持状态 | 下载 |
+| --- | --- | --- |
+| Windows x64 | 常规发布 | [1.8.1 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-Setup-x64.exe) |
+| Linux x64 | 常规发布 | [1.8.1 Debian / Ubuntu DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-linux-x64.deb) |
+| macOS | 有限支持 | [1.7.12 Intel ZIP](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon ZIP](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-mac-arm64.zip) |
+| FreeBSD amd64 | 历史实验包（服务端及工具） | [1.7.12 TAR.GZ](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-freebsd-x64-experimental.tar.gz) |
+
+查看[验收范围](TESTING.md)和[分平台下载页](https://amber.ayuki-ayr1k.com/#/download?product=ambere)。1.8.1 对应源码可从[发行页](https://github.com/ayr1k/AmberE/releases/tag/v1.8.1-windows-linux)下载。
+
+历史 macOS 包未签名，也未公证。
 
 ## 文档
 
