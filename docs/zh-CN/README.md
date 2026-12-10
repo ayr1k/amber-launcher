@@ -8,7 +8,7 @@
 <p align="center"><strong>你的世界，由你掌握。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.1-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.1-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.1" /></a>
+  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.2-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.2-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.2" /></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-527b68?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml"><img src="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml/badge.svg" alt="Build" /></a>
   <a href="https://ayr1k.github.io/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
@@ -34,9 +34,11 @@
 
 AMBER 是独立的 Minecraft Java 版启动器，将实例隔离、游戏安装、模组管理、恢复和启动设置集中在同一界面。项目自有源码采用 MPL-2.0。
 
-## 1.8.1 Windows x64 与 Linux x64
+## 1.8.2 Windows x64 与 Linux x64
 
-- Windows 和 Linux 1.8.1 可直接使用 CurseForge 官方服务搜索、查看详情和安装。启动器遵守作者的分发设置，并在安装前校验可分发文件。
+Windows 上，实例文件暂时被占用时，启动器会重试保存上次启动时间。如果仍无法保存，会保留现有实例配置，并正确显示游戏已启动。
+
+- Windows 和 Linux 1.8.2 可直接使用 CurseForge 官方服务搜索、查看详情和安装。启动器遵守作者的分发设置，并在安装前校验可分发文件。
 - 在**设置 → AmberLink** 安装 Windows 配套程序并开始配对。从 [AmberLink 下载页](https://ayr1k.github.io/#/amberlink)获取正式签名的 Android 应用。
 - [社区 SDK 2.0](../../prototype/desktop/plugin-kit/AUTHOR.md)支持独立内容目录与大型插件资源。已有 SDK 1.0、1.1 插件保留原授权和存储。
 
@@ -53,9 +55,9 @@ AMBER 是独立的 Minecraft Java 版启动器，将实例隔离、游戏安装�
 
 ## 安装
 
-下载 [Windows x64 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-Setup-x64.exe) 或 [Debian／Ubuntu x64 DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-linux-x64.deb)。安装前请核对[发行页的 SHA-256 校验文件](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/SHA256SUMS.txt)。升级前请退出启动器和游戏，并备份重要存档。
+下载 [Windows x64 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-Setup-x64.exe) 或 [Debian／Ubuntu x64 DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-linux-x64.deb)。安装前请核对[发行页的 SHA-256 校验文件](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/SHA256SUMS.txt)。升级前请退出启动器和游戏，并备份重要存档。
 
-从旧版升级到 1.8.1 时，请手动安装一次对应版别和平台的安装包。旧版更新器会跳过本次 Windows／Linux 限定标签。安装 1.8.1 后，后续兼容版本可在**关于 → 检查更新**中下载并校验。确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。
+Windows 和 Linux 用户可从 1.8.1 的**关于 → 检查更新**升级到 1.8.2。校验并确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。如果当前版本早于 1.8.1，请手动安装一次对应版别和平台的 1.8.2 安装包。
 
 Windows 安装器可选中英文，当前未签名。卸载启动器会保留游戏数据。
 
@@ -69,8 +71,8 @@ Windows 安装器可选中英文，当前未签名。卸载启动器会保留游
 
 | 平台 | 支持状态 | 下载 |
 | --- | --- | --- |
-| Windows x64 | 常规发布 | [1.8.1 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-Setup-x64.exe) |
-| Linux x64 | 常规发布 | [1.8.1 Debian / Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-linux-x64.deb) |
+| Windows x64 | 常规发布 | [1.8.2 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-Setup-x64.exe) |
+| Linux x64 | 常规发布 | [1.8.2 Debian / Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-linux-x64.deb) |
 | macOS | 有限支持 | [1.7.12 Intel ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-arm64.zip) |
 | FreeBSD amd64 | 历史实验包（服务端及工具） | [1.7.12 TAR.GZ](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-freebsd-x64-experimental.tar.gz) |
 

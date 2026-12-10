@@ -2,14 +2,14 @@
 
 | Platform | Support | Download |
 | --- | --- | --- |
-| Windows x64 | Regular releases | [1.8.1 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-Setup-x64.exe) |
-| Linux x64 | Regular releases | [1.8.1 Debian / Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-linux-x64.deb) |
+| Windows x64 | Regular releases | [1.8.2 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-Setup-x64.exe) |
+| Linux x64 | Regular releases | [1.8.2 Debian / Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-linux-x64.deb) |
 | macOS | Limited support | [1.7.12 Intel ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-arm64.zip) |
 | FreeBSD amd64 | Archived experiment (servers and tools) | [1.7.12 TAR.GZ](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-freebsd-x64-experimental.tar.gz) |
 
-To move from an older version to 1.8.1, install the package for your edition and platform once. Older launchers skip the Windows/Linux release tag. Starting with 1.8.1, use **About → Check for updates** for subsequent compatible releases. Windows opens Setup after verification and confirmation. Linux opens the verified DEB with the system package manager.
+On Windows and Linux, use **About → Check for updates** in 1.8.1 to get 1.8.2. After verification and confirmation, Windows opens Setup and Linux opens the DEB with the system package manager. If your current version is older than 1.8.1, install the matching 1.8.2 package manually once.
 
-从旧版升级到 1.8.1 时，请手动安装一次对应版别和平台的安装包。旧版更新器会跳过本次 Windows／Linux 限定标签。安装 1.8.1 后，后续兼容版本可在**关于 → 检查更新**中下载并校验。确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。
+Windows 和 Linux 用户可从 1.8.1 的**关于 → 检查更新**升级到 1.8.2。校验并确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。如果当前版本早于 1.8.1，请手动安装一次对应版别和平台的 1.8.2 安装包。
 
 # 1.4.1 local packages / 本地测试包
 

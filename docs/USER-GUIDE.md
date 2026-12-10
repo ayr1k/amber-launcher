@@ -2,7 +2,7 @@
 
 [简体中文](zh-CN/USER-GUIDE.md)
 
-**Get the launcher.** [Version 1.8.1](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.1-windows-linux) provides a Windows x64 Setup and a Debian/Ubuntu x64 DEB. Limited macOS support and archived FreeBSD packages are available from [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12). Use the [platform download page](https://amber.ayuki-ayr1k.com/#/download) for installers and Hong Kong mirrors.
+**Get the launcher.** [Version 1.8.2](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.2-windows-linux) provides a Windows x64 Setup and a Debian/Ubuntu x64 DEB. Limited macOS support and archived FreeBSD packages are available from [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12). Use the [platform download page](https://amber.ayuki-ayr1k.com/#/download) for installers and Hong Kong mirrors.
 
 **First run:** choose a language and game-data location. AMBER directs you to Accounts to verify official Minecraft Java eligibility; you can skip this step to manage instances but cannot launch without eligibility. AmberE can create an offline identity immediately and also supports third-party accounts. It has no Microsoft sign-in. The editions use separate data directories. Minecraft API access for AMBER has been approved. Launch continues to verify eligibility. Approval is not an endorsement by Mojang or Microsoft.
 
@@ -10,7 +10,7 @@
 
 **Install:** select Create, choose a Minecraft version, then compatible loader components and an instance name. Disabled choices explain incompatibility. AMBER prepares Java and verifies downloads. Keep the task center open if an installation fails; retry reuses verified files. Interrupted complete installation plans can be continued after restart.
 
-**Content:** select the target instance before browsing Modrinth or CurseForge. On Windows and Linux 1.8.1, select CurseForge in Content to search, open details and choose a compatible version. The launcher connects to CurseForge directly for allowed downloads and checks size and file integrity before installing. Search, categories and sort preserve game/loader compatibility. Required dependencies start checked but may be deselected with a warning; optional dependencies start unchecked. Review the change preview before confirming. Shaders need a compatible shader loader. Third-party metadata cannot guarantee all runtime combinations.
+**Content:** select the target instance before browsing Modrinth or CurseForge. On Windows and Linux 1.8.2, select CurseForge in Content to search, open details and choose a compatible version. The launcher connects to CurseForge directly for allowed downloads and checks size and file integrity before installing. Search, categories and sort preserve game/loader compatibility. Required dependencies start checked but may be deselected with a warning; optional dependencies start unchecked. Review the change preview before confirming. Shaders need a compatible shader loader. Third-party metadata cannot guarantee all runtime combinations.
 
 **Manage:** filter installed content, toggle or remove selected items in batches, import local JAR/LiteMod files and check compatible updates. Version locks prevent accidental replacement. Content history can restore applicable operations while preserving external file changes. This legacy content history does not restore worlds or configuration; the instance workspace separately records supported configuration changes.
 
@@ -20,7 +20,7 @@
 
 **Language and appearance:** Settings provides instant language switching, language-pack import, themes, rounded controls, local backgrounds, opacity, layout and reduced-motion support. User/project names remain unchanged. Search settings by localized keywords.
 
-**Updates.** To move from an older version to 1.8.1, install the package for your edition and platform once. Older launchers skip the Windows/Linux release tag. Starting with 1.8.1, use **About → Check for updates** for subsequent compatible releases. Windows opens Setup after verification and confirmation. Linux opens the verified DEB with the system package manager. Close games and active tasks before upgrading. [Update sources](UPDATE-SOURCES-1.7.5.md).
+**Updates.** On Windows and Linux, use **About → Check for updates** in 1.8.1 to get 1.8.2. After verification and confirmation, Windows opens Setup and Linux opens the DEB with the system package manager. If your current version is older than 1.8.1, install the matching 1.8.2 package manually once. Close games and active tasks before upgrading. [Update sources](UPDATE-SOURCES-1.7.5.md).
 
 ## Window appearance and privacy tools
 

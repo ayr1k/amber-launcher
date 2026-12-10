@@ -14,11 +14,11 @@ function release(product=PRODUCT_NAME,platform='win32',arch='x64',version='1.7.5
  const name=updateAssetName(product,version,platform,arch),repo=product==='AMBER'?'amber-launcher':'AmberE';
  return {tag_name:'v'+version,draft:false,prerelease:version.includes('-'),assets:[{name,size:bytes.length,state:'uploaded',digest:'sha256:'+hash,browser_download_url:`https://github.com/ayr1k/${repo}/releases/download/v${version}/${name}`}],body:'fixture'};
 }
-async function fixture(t,options={}){
+async function fixture(t,{current='1.7.4',...options}={}){
  const root=await mkdtemp(join(tmpdir(),'amber175-'));t.after(()=>rm(root,{recursive:true,force:true}));
  const env={release:release(),head:200,body:bytes,calls:[],now:100000};
  env.fetcher=async(url,opts={})=>{env.calls.push([url,opts]);if(url.includes('api.github.com'))return Response.json(url.endsWith('/latest')?env.release:[env.release]);if(opts.method==='HEAD')return new Response(null,{status:env.head,headers:{'content-length':String(bytes.length)}});return new Response(env.body);};
- const app=await new AppUpdates(root,'1.7.4',{platform:'win32',arch:'x64',fetcher:(...args)=>env.fetcher(...args),now:()=>env.now,...options}).init();return {root,app,env};
+ const app=await new AppUpdates(root,current,{platform:'win32',arch:'x64',fetcher:(...args)=>env.fetcher(...args),now:()=>env.now,...options}).init();return {root,app,env};
 }
 test('protocol binds both products, OS, architecture and stable-only mirror paths',()=>{
  for(const product of ['AMBER','AmberE'])for(const [p,a] of [['win32','x64'],['darwin','x64'],['darwin','arm64'],['linux','x64']]){
@@ -89,21 +89,23 @@ test('an abort-ignoring fetcher cannot issue the next metadata request after can
 });
 
 test('Windows and Linux qualified stable release keeps the exact asset and mirror identities',async t=>{
- const version='1.8.1';
+ const version='1.8.2';
  const tag='v'+version+'-windows-linux';
  for(const product of ['AMBER','AmberE'])for(const platform of ['win32','linux']){
   const r=release(product,platform,'x64',version);
   r.tag_name=tag;
   r.assets[0].browser_download_url=r.assets[0].browser_download_url.replace('/v'+version+'/','/'+tag+'/');
-  const candidate=releaseCandidate([r],'1.8.0',product,'stable',platform,'x64');
+  const candidate=releaseCandidate([r],'1.8.1',product,'stable',platform,'x64');
   assert.equal(candidate?.version,version);
   assert.match(candidate.url,new RegExp('/'+tag+'/'));
   assert.ok(mirrorURL(candidate,product,platform,'x64').includes('/'+version+'/'));
   for(const arch of ['x64','arm64'])assert.equal(releaseCandidate([r],'1.7.12',product,'stable','darwin',arch),null);
   if(product===PRODUCT_NAME){
-   const {app,env}=await fixture(t,{platform});
+   const {app,env}=await fixture(t,{platform,current:'1.8.1'});
    env.release=r;
    assert.equal((await app.check()).release?.url,candidate.url);
+   await app.download();
+   assert.deepEqual(await readFile(await app.installer()),bytes);
    r.assets[0].digest=null;
    await assert.rejects(app.check());
   }

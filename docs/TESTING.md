@@ -1,3 +1,7 @@
+# 1.8.2 verification
+
+[PR #50](https://github.com/ayr1k/amber-launcher/pull/50) verified recovery after a native Windows file lock was released. A launch regression using isolated instance data and a test child process also verified that a persistent write denial preserves the configuration and successful launch result. The [release page](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.2-windows-linux) links to protected acceptance for the published installers.
+
 # 1.8.1 release verification
 
 The two editions passed native Windows x64 and Ubuntu 24.04 x64 acceptance in the same protected run. With AMBER services unavailable and no user-supplied key, each installed launcher searched CurseForge, installed the official AppleSkin file for NeoForge 1.21.1, verified it and retained the enabled state after restart. Ubuntu also passed fresh install, startup and system keyring checks, plus preservation of test data during an upgrade. The upgrade fixture repackaged the verified 1.7.12 program and package metadata for dpkg. The release did not exercise every distribution, game version or account setup.

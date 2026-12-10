@@ -1,6 +1,6 @@
 {
   "name": "amber-launcher",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "license": "MPL-2.0",
   "main": "desktop/bootstrap148.mjs",
   "private": true,

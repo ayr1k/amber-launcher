@@ -3,7 +3,7 @@
 <p align="center"><strong>Offline and third-party identities. Your own adventure.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/AmberE/releases/tag/v1.8.1-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.1-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.1" /></a>
+  <a href="https://github.com/ayr1k/AmberE/releases/tag/v1.8.2-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.2-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.2" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-527b68?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ayr1k/AmberE/actions/workflows/windows.yml"><img src="https://github.com/ayr1k/AmberE/actions/workflows/windows.yml/badge.svg" alt="Build" /></a>
   <a href="https://amber.ayuki-ayr1k.com/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
@@ -29,11 +29,13 @@ Public AMBER 1.2.1 theme previews use demonstration data. These themes also work
 
 AmberE is an independent distribution for Minecraft: Java Edition, providing offline and third-party accounts. It is maintained from the shared AMBER codebase under MPL-2.0, with its own application identity, data directory and update repository. It does not offer Microsoft sign-in or include a Microsoft application Client ID.
 
-## 1.8.1 for Windows x64 and Linux x64
+## 1.8.2 for Windows x64 and Linux x64
+
+On Windows, saving the last-launch time now retries if the instance file is temporarily busy. If the time still cannot be saved, the launcher preserves the existing instance settings and reports the successful game launch.
 
 Regular Windows x64 and Linux x64 releases resume. This release reduces package size, improves startup and downloads, and fits more items in the content list in smaller windows.
 
-Windows and Linux 1.8.1 connect to official CurseForge services for search, details and installation. The launcher respects authors' distribution choices and verifies downloadable files before installing them.
+Windows and Linux 1.8.2 connect to official CurseForge services for search, details and installation. The launcher respects authors' distribution choices and verifies downloadable files before installing them.
 
 - Offline identities and HTTPS third-party authentication, with system credential protection for saved credentials.
 - Isolated game instances; Java and loader installation; mod search, dependencies, updates and bulk management.
@@ -43,9 +45,9 @@ Windows and Linux 1.8.1 connect to official CurseForge services for search, deta
 
 ## Install and update
 
-Download the [Windows x64 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-Setup-x64.exe) or the [Debian/Ubuntu x64 DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-linux-x64.deb). Check the [published SHA-256 checksums](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/SHA256SUMS.txt) before installing. Close the launcher and games and back up important worlds before upgrading.
+Download the [Windows x64 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/AmberE-1.8.2-Setup-x64.exe) or the [Debian/Ubuntu x64 DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/AmberE-1.8.2-linux-x64.deb). Check the [published SHA-256 checksums](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/SHA256SUMS.txt) before installing. Close the launcher and games and back up important worlds before upgrading.
 
-To move from an older version to 1.8.1, install the package for your edition and platform once. Older launchers skip the Windows/Linux release tag. Starting with 1.8.1, use **About → Check for updates** for subsequent compatible releases. Windows opens Setup after verification and confirmation. Linux opens the verified DEB with the system package manager.
+On Windows and Linux, use **About → Check for updates** in 1.8.1 to get 1.8.2. After verification and confirmation, Windows opens Setup and Linux opens the DEB with the system package manager. If your current version is older than 1.8.1, install the matching 1.8.2 package manually once.
 
 The Windows installer offers Chinese and English and is unsigned. Uninstalling preserves game data.
 
@@ -55,12 +57,12 @@ Offline and third-party identities do not grant Minecraft ownership or official 
 
 | Platform | Support | Download |
 | --- | --- | --- |
-| Windows x64 | Regular releases | [1.8.1 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-Setup-x64.exe) |
-| Linux x64 | Regular releases | [1.8.1 Debian / Ubuntu DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-linux-x64.deb) |
+| Windows x64 | Regular releases | [1.8.2 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/AmberE-1.8.2-Setup-x64.exe) |
+| Linux x64 | Regular releases | [1.8.2 Debian / Ubuntu DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/AmberE-1.8.2-linux-x64.deb) |
 | macOS | Limited support | [1.7.12 Intel ZIP](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon ZIP](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-mac-arm64.zip) |
 | FreeBSD amd64 | Archived experiment (servers and tools) | [1.7.12 TAR.GZ](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-freebsd-x64-experimental.tar.gz) |
 
-See [verification and limits](docs/TESTING.md) and the [platform downloads](https://amber.ayuki-ayr1k.com/#/download?product=ambere). The [release page](https://github.com/ayr1k/AmberE/releases/tag/v1.8.1-windows-linux) includes the source for 1.8.1.
+See [verification and limits](docs/TESTING.md) and the [platform downloads](https://amber.ayuki-ayr1k.com/#/download?product=ambere). The [release page](https://github.com/ayr1k/AmberE/releases/tag/v1.8.2-windows-linux) includes the source for 1.8.2.
 
 The archived macOS packages are unsigned and not notarized.
 
