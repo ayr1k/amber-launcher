@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile, rename, readdir, lstat, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import {validateIcon} from './appearance.mjs';
 
@@ -15,6 +16,19 @@ export async function atomicJson(path, value, beforePublish) {
     beforePublish?.();
     await rename(temporary, path);
   } finally { await rm(temporary, { force: true }); }
+}
+
+export async function retryWindowsRename(write, {platform = process.platform, sleep = delay} = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await write();
+    } catch (error) {
+      if (platform !== 'win32' || error.syscall !== 'rename' || !['EPERM', 'EBUSY'].includes(error.code) || attempt >= 4) {
+        throw error;
+      }
+      await sleep(25 * 2 ** attempt);
+    }
+  }
 }
 
 async function ordinaryDirectory(path) {
