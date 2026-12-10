@@ -11,7 +11,7 @@ import { mkdir, readFile, writeFile, copyFile, statfs, rm, open, realpath, lstat
 import { join, dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { LauncherCore, atomicJson } from './core.mjs';
+import { LauncherCore, atomicJson, retryWindowsRename } from './core.mjs';
 import { download, downloadPool, verified, digest, safePath, ensureParents } from './download.mjs';
 import { planFiles, assetFiles, extractZip, requiredJava, launchArguments } from './vanilla.mjs';
 import { fabricVersions, fabricProfile, withFabric } from './fabric.mjs';
@@ -120,7 +120,23 @@ export class VanillaLauncher extends LauncherCore {
   child.on('error',error=>{record.state='failed';record.error=error.message;});
   const releaseLock=async()=>{try{const current=JSON.parse(await readFile(lockPath,'utf8'));if(current.id===sessionId)await rm(lockPath,{force:true});}catch{}};
   child.on('close',async(code,signal)=>{this.onPluginSession?.('game.stop',{...record,finishedAt:new Date().toISOString()});clearInterval(logTimer);record.state=code===0?'exited':'failed';record.exitCode=code;record.signal=signal;record.finishedAt=new Date().toISOString();record.tail=await logTail(logPath);record.renderer=rendererFromLog(record.tail)||record.renderer;if(record.state==='failed'){record.tail=(await collectCrashLogs(dir,{...record,logFile:basename(logPath)})).text;}if(record.state==='failed')record.problem=explainProblem(record.tail||record.error||`退出码 ${code}`,{crash:true});await atomicJson(join(dir,'last-run.json'),{id:record.id,accountId:record.accountId,startedAt:record.startedAt,state:record.state,exitCode:code,finishedAt:record.finishedAt,logFile:logPath.split(/[\\/]/).at(-1),javaPath:record.javaPath,javaVersion:record.javaVersion,memory,graphics,renderer:record.renderer}).catch(()=>{});await releaseLock();this.onSessionChanged?.();});
-  try{await new Promise((resolve,reject)=>{child.once('spawn',()=>{this.onPluginSession?.('game.start',record);resolve();});child.once('error',reject);});await atomicJson(lockPath,{id:sessionId,accountId:record.accountId,pid:child.pid,game:true,gameDirectory,gameDirectoryIdentity,startedAt:record.startedAt,javaPath:record.javaPath,javaVersion:record.javaVersion,memory,graphics,logFile:logPath.split(/[\\/]/).at(-1)});}catch(e){await releaseLock();throw e;}finally{await logFile.close();}child.unref();this.onSessionChanged?.();
-  item.lastPlayed=new Date().toISOString();await atomicJson(join(dir,'instance.json'),item);return {id:record.id,pid:record.pid,logPath};
+  try{await new Promise((resolve,reject)=>{child.once('spawn',()=>{this.onPluginSession?.('game.start',record);resolve();});child.once('error',reject);});await atomicJson(lockPath,{id:sessionId,accountId:record.accountId,pid:child.pid,game:true,gameDirectory,gameDirectoryIdentity,startedAt:record.startedAt,javaPath:record.javaPath,javaVersion:record.javaVersion,memory,graphics,logFile:logPath.split(/[\\/]/).at(-1)});}catch(e){await releaseLock();throw e;}finally{await logFile.close();}child.unref();
+  const instancePath = join(dir, 'instance.json');
+  try {
+   await retryWindowsRename(async () => {
+    // Re-read before retrying so the launch record does not overwrite a newer instance edit.
+    const current = await readFile(instancePath, 'utf8').then(JSON.parse).catch(error => {
+     if (runtime.external && error.code === 'ENOENT') return item;
+     throw error;
+    });
+    if (Date.parse(current.lastPlayed) >= Date.parse(record.startedAt)) return;
+    await atomicJson(instancePath, {...current, lastPlayed: record.startedAt});
+   });
+  } catch (error) {
+   // The game process and its session record are already established.
+   console.warn('Could not save the last launch time for instance', id, error.code || error.name);
+  }
+  this.onSessionChanged?.();
+  return {id:record.id,pid:record.pid,logPath};
  }
 }

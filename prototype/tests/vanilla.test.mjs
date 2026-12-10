@@ -2,11 +2,14 @@
 import {grantLaunch} from '../desktop/launch-authorization.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
+import {once} from 'node:events';
+import fs from 'node:fs/promises';
 import { mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { download, downloadPool, safeURL, safePath, verified } from '../desktop/download.mjs';
 import { rulesAllow, requiredJava, planFiles, assetFiles, extractZip, offlineUUID, launchArguments } from '../desktop/vanilla.mjs';
 import { VanillaLauncher } from '../desktop/launcher.mjs';
@@ -83,4 +86,66 @@ test('installer commits complete receipts, rejects corrupt launch files, and pro
  const dir=await core.instancePath(instance.id),receipt=JSON.parse(await readFile(join(dir,'installation.json'),'utf8'));assert.equal(receipt.files.length,3);
  await writeFile(safePath(root,receipt.files[0].relative),'corrupt');await assert.rejects(core.launch(instance.id,{identity:grantLaunch({name:'Fixture',uuid:'1'.repeat(32),accessToken:'0'},()=>{})}),/缺失或损坏/);
  await writeFile(join(dir,'.amber-session.json'),JSON.stringify({pid:process.pid,game:true}));await assert.rejects(core.install(instance.id),/运行中/);
+});
+
+test('instance metadata replacement cannot turn a successful game launch into an error', async t => {
+ for (const persistent of [false, true]) {
+  await t.test(persistent ? 'persistent denial' : 'temporary Windows denial', async t => {
+   const dir = await temporary(t);
+   const core = new VanillaLauncher(dir);
+   const instance = {id: 'fixture', name: 'Before launch', status: 'installed'};
+   const meta = {id: '1.21.1', mainClass: 'example.Main', assetIndex: {id: 'test'}, arguments: {jvm: [], game: []}};
+   core.runtimeMetadata = async () => ({dir, item: {...instance}, meta, plan: {natives: [], classpath: []}});
+   core.resolveGameJava = async () => ({path: process.execPath, version: 'fixture'});
+   const file = join(dir, 'instance.json');
+   const metadata = JSON.stringify(meta);
+   await writeFile(file, JSON.stringify(instance));
+   await writeFile(join(dir, 'version.json'), metadata);
+   await writeFile(join(dir, 'installation.json'), JSON.stringify({metadataSha1: hash(metadata), files: []}));
+
+   const {spawn} = childProcess;
+   const {rename} = fs;
+   const updated = {...instance, name: 'Changed during launch'};
+   let child, closed, attempts = 0;
+   t.mock.method(childProcess, 'spawn', (executable, _args, options) => {
+    child = spawn(executable, ['-e', 'setInterval(() => {}, 1000)'], {...options, windowsHide: true});
+    closed = once(child, 'close');
+    return child;
+   });
+   t.mock.method(fs, 'rename', async (source, destination) => {
+    if (destination === file) {
+     attempts++;
+     if (attempts === 1) await writeFile(file, JSON.stringify(updated));
+     if (persistent || attempts === 1) {
+      throw Object.assign(Error('synthetic rename denial'), {code: 'EPERM', syscall: 'rename'});
+     }
+    }
+    return rename(source, destination);
+   });
+   const warning = t.mock.method(console, 'warn', () => {});
+   syncBuiltinESMExports();
+   try {
+    const run = await core.launch(instance.id, {identity: grantLaunch({name: 'Fixture', uuid: '1'.repeat(32), accessToken: '0'}, () => {})});
+    const session = core.status().processes[0];
+    const saved = JSON.parse(await readFile(file, 'utf8'));
+    const retries = process.platform === 'win32';
+    const recovered = retries && !persistent;
+    assert.equal(run.pid, child.pid);
+    assert.equal(session.state, 'running');
+    assert.equal(attempts, retries ? (persistent ? 5 : 2) : 1);
+    assert.deepEqual(saved, recovered ? {...updated, lastPlayed: session.startedAt} : updated);
+    assert.equal(warning.mock.callCount(), recovered ? 0 : 1);
+    assert.ok(!(await readdir(dir)).some(name => name.endsWith('.tmp')));
+   } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+    if (child) {
+     const finalized = new Promise(resolve => { core.onSessionChanged = resolve; });
+     child.ref();
+     child.kill();
+     await Promise.all([closed, finalized]);
+    }
+   }
+  });
+ }
 });
