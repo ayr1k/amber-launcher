@@ -8,7 +8,7 @@
 <p align="center"><strong>Your world. Your way.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.1-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.1-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.1" /></a>
+  <a href="https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.2-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.2-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.2" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-527b68?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml"><img src="https://github.com/ayr1k/amber-launcher/actions/workflows/windows.yml/badge.svg" alt="Build" /></a>
   <a href="https://ayr1k.github.io/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
@@ -34,9 +34,11 @@ These screenshots show the Alloy and Nocturne themes in AMBER 1.2.1 with demonst
 
 AMBER is an independent launcher for Minecraft: Java Edition. It keeps game instances separate and brings installation, mod management, recovery and launch settings into one workspace. Project-owned source is licensed under MPL-2.0.
 
-## 1.8.1 for Windows x64 and Linux x64
+## 1.8.2 for Windows x64 and Linux x64
 
-- Windows and Linux 1.8.1 connect to official CurseForge services for search, details and installation. The launcher respects authors' distribution choices and verifies downloadable files before installing them.
+On Windows, saving the last-launch time now retries if the instance file is temporarily busy. If the time still cannot be saved, the launcher preserves the existing instance settings and reports the successful game launch.
+
+- Windows and Linux 1.8.2 connect to official CurseForge services for search, details and installation. The launcher respects authors' distribution choices and verifies downloadable files before installing them.
 - Use **Settings → AmberLink** to install the Windows companion and start pairing. Get the signed Android app from the [AmberLink download page](https://ayr1k.github.io/#/amberlink).
 - [Community SDK 2.0](prototype/desktop/plugin-kit/AUTHOR.md) supports independent content catalogues and large plugin assets. Existing SDK 1.0 and 1.1 plugins keep their permissions and storage.
 
@@ -53,9 +55,9 @@ AMBER is an independent launcher for Minecraft: Java Edition. It keeps game inst
 
 ## Install
 
-Download the [Windows x64 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-Setup-x64.exe) or the [Debian/Ubuntu x64 DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-linux-x64.deb). Check the [published SHA-256 checksums](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/SHA256SUMS.txt) before installing. Close the launcher and games and back up important worlds before upgrading.
+Download the [Windows x64 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-Setup-x64.exe) or the [Debian/Ubuntu x64 DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-linux-x64.deb). Check the [published SHA-256 checksums](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/SHA256SUMS.txt) before installing. Close the launcher and games and back up important worlds before upgrading.
 
-To move from an older version to 1.8.1, install the package for your edition and platform once. Older launchers skip the Windows/Linux release tag. Starting with 1.8.1, use **About → Check for updates** for subsequent compatible releases. Windows opens Setup after verification and confirmation. Linux opens the verified DEB with the system package manager.
+On Windows and Linux, use **About → Check for updates** in 1.8.1 to get 1.8.2. After verification and confirmation, Windows opens Setup and Linux opens the DEB with the system package manager. If your current version is older than 1.8.1, install the matching 1.8.2 package manually once.
 
 The Windows Setup offers Chinese and English and is unsigned. Uninstalling the launcher preserves game data.
 
@@ -69,8 +71,8 @@ Third-party services require separate live validation. Offline mode does not gra
 
 | Platform | Support | Download |
 | --- | --- | --- |
-| Windows x64 | Regular releases | [1.8.1 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-Setup-x64.exe) |
-| Linux x64 | Regular releases | [1.8.1 Debian / Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.1-windows-linux/AMBER-1.8.1-linux-x64.deb) |
+| Windows x64 | Regular releases | [1.8.2 Setup](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-Setup-x64.exe) |
+| Linux x64 | Regular releases | [1.8.2 Debian / Ubuntu DEB](https://github.com/ayr1k/amber-launcher/releases/download/v1.8.2-windows-linux/AMBER-1.8.2-linux-x64.deb) |
 | macOS | Limited support | [1.7.12 Intel ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon ZIP](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-mac-arm64.zip) |
 | FreeBSD amd64 | Archived experiment (servers and tools) | [1.7.12 TAR.GZ](https://github.com/ayr1k/amber-launcher/releases/download/v1.7.12/AMBER-1.7.12-freebsd-x64-experimental.tar.gz) |
 

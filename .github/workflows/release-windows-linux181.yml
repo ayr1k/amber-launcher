@@ -1,5 +1,5 @@
-name: 1.8.1 Windows and Linux release builds
-run-name: 1.8.1 protected acceptance on ${{ inputs.source_sha }}
+name: 1.8.2 Windows and Linux release builds
+run-name: 1.8.2 protected acceptance on ${{ inputs.source_sha }}
 on:
   workflow_dispatch:
     inputs:
@@ -17,7 +17,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: amber-181-release
+  group: amber-182-release
   cancel-in-progress: false
 
 env:
@@ -85,7 +85,7 @@ jobs:
       - name: Build both Linux public installers
         if: matrix.platform == 'linux'
         env:
-          AMBER_PLATFORM_CACHE: ${{ runner.temp }}/amber-181-platform-cache
+          AMBER_PLATFORM_CACHE: ${{ runner.temp }}/amber-182-platform-cache
           AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_CREDENTIAL }}
           AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING: ${{ secrets.AMBER_CURSEFORGE_PUBLIC_CLIENT_BINDING }}
         run: node scripts/package-editions.mjs --linux-stage --public --curseforge-public-direct

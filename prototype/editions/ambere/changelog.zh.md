@@ -1,3 +1,8 @@
+## 1.8.2（Windows x64 与 Linux x64）
+
+- Windows 上，实例文件暂时被占用时，启动器会重试保存上次启动时间。如果仍无法保存，会保留现有实例配置，并正确显示游戏已启动。
+- Windows 和 Linux 可从 1.8.1 的「关于 → 检查更新」升级，也可使用[发行页](https://github.com/ayr1k/AmberE/releases/tag/v1.8.2-windows-linux)上的同版别安装包。
+
 ## 1.8.1（Windows x64 与 Linux x64）
 
 - [1.8.1 发行页](https://github.com/ayr1k/AmberE/releases/tag/v1.8.1-windows-linux)提供 Windows x64 Setup 和 Debian／Ubuntu x64 DEB。旧版首次升级需手动安装同版别安装包，1.8.1 起可在「关于」检查后续兼容更新。macOS 有限支持与 FreeBSD 历史实验包可从 1.7.12 获取。

@@ -2,7 +2,7 @@
 
 [English](../USER-GUIDE.md)
 
-**下载启动器。** [1.8.1 发行页](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.1-windows-linux)提供 Windows x64 Setup 和 Debian／Ubuntu x64 DEB。macOS 有限支持与 FreeBSD 历史实验包可从 [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12) 获取。完整安装包和香港镜像入口见[分平台下载页](https://amber.ayuki-ayr1k.com/#/download)。
+**下载启动器。** [1.8.2 发行页](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.2-windows-linux)提供 Windows x64 Setup 和 Debian／Ubuntu x64 DEB。macOS 有限支持与 FreeBSD 历史实验包可从 [1.7.12](https://github.com/ayr1k/amber-launcher/releases/tag/v1.7.12) 获取。完整安装包和香港镜像入口见[分平台下载页](https://amber.ayuki-ayr1k.com/#/download)。
 
 **首次使用：** 选择语言和游戏数据位置。AMBER 引导前往账号页验证 Minecraft Java 版正版资格；可跳过以管理实例，但未验证资格不能启动。AmberE 可以直接创建离线身份，也支持第三方账号，不提供微软登录。两个版本使用独立数据目录。
 
@@ -10,7 +10,7 @@
 
 **安装：** 点击创建，选择 Minecraft 版本，再选择兼容组件和名称。禁用项说明不兼容原因。AMBER 准备 Java 并校验下载。失败时前往任务中心重试，复用已校验文件；完整安装计划可跨重启继续。
 
-**下载内容：** 先选择目标实例，再浏览 Modrinth 或 CurseForge。Windows 和 Linux 1.8.1 在内容页切换到 CurseForge 后，可以搜索、打开详情并选择兼容版本。启动器直接连接 CurseForge 下载获准文件，安装前校验大小及摘要。搜索、分类和排序会保留游戏与加载器兼容条件。必需依赖默认勾选，可在警告下取消；可选依赖默认不勾选。确认变更预览后安装。光影需要对应加载支持，作者元数据不能保证所有运行组合。
+**下载内容：** 先选择目标实例，再浏览 Modrinth 或 CurseForge。Windows 和 Linux 1.8.2 在内容页切换到 CurseForge 后，可以搜索、打开详情并选择兼容版本。启动器直接连接 CurseForge 下载获准文件，安装前校验大小及摘要。搜索、分类和排序会保留游戏与加载器兼容条件。必需依赖默认勾选，可在警告下取消；可选依赖默认不勾选。确认变更预览后安装。光影需要对应加载支持，作者元数据不能保证所有运行组合。
 
 **管理：** 筛选、批量启停与移除内容，导入本地 JAR/LiteMod，检查兼容更新并锁定版本。操作记录可恢复适用的内容变更，保护外部修改；旧内容记录不恢复存档与配置；实例工作台另行记录受支持的配置变化。
 
@@ -20,7 +20,7 @@
 
 **语言与外观：** 设置内即时切换语言、导入语言包、选择主题与圆角、本地背景、透明度、布局和减少动画。用户/项目名称不变，可用本地化关键词查找设置。
 
-**更新。** 从旧版升级到 1.8.1 时，请手动安装一次对应版别和平台的安装包。旧版更新器会跳过本次 Windows／Linux 限定标签。安装 1.8.1 后，后续兼容版本可在**关于 → 检查更新**中下载并校验。确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。升级前请退出游戏并结束当前任务。参阅[更新源说明](UPDATE-SOURCES-1.7.5.md)。
+**更新。** Windows 和 Linux 用户可从 1.8.1 的**关于 → 检查更新**升级到 1.8.2。校验并确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。如果当前版本早于 1.8.1，请手动安装一次对应版别和平台的 1.8.2 安装包。升级前请退出游戏并结束当前任务。参阅[更新源说明](UPDATE-SOURCES-1.7.5.md)。
 
 ## 窗口外观与隐私工具
 

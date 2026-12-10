@@ -8,7 +8,7 @@ import {join,resolve} from 'node:path';
 import {exportSource} from './source-archive.mjs';
 
 const env=process.env;
-const version='1.8.1';
+const version='1.8.2';
 const tag='v'+version+'-windows-linux';
 const products=[
   {name:'AMBER',repo:'ayr1k/amber-launcher',sha:env.EXPECTED_SOURCE_SHA},
@@ -17,7 +17,7 @@ const products=[
 const root=resolve('releases',version);
 const api='https://api.github.com';
 const run=env.GITHUB_RUN_ID;
-const snapshot=join(env.RUNNER_TEMP||'.','amber-181-installers.json');
+const snapshot=join(env.RUNNER_TEMP||'.','amber-182-installers.json');
 const platformFiles=['Setup-x64.exe','linux-x64.deb'];
 const suffix=process.platform==='win32'?platformFiles[0]:platformFiles[1];
 const prefix=product=>product.name+'-'+version+'-';
@@ -51,6 +51,7 @@ async function verifyAmberESource() {
   assert.equal(record.product,source.name);
   assert.equal(record.version,version);
   assert.equal(record.upstreamCommit,products[0].sha);
+  assert.equal(record.upstreamTree,execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim());
 }
 
 async function request(url,{method='GET',json,file,allowed=[]}={}) {
@@ -100,15 +101,15 @@ async function acceptanceFiles(product) {
 
 function releaseNotes(product) {
   return [
-    '## 1.8.1 · Windows x64 / Linux x64',
+    '## 1.8.2 · Windows x64 / Linux x64',
     '',
-    'Windows x64 与 Debian / Ubuntu Linux x64 恢复常规双平台发布。减少安装包内冗余文件，优化启动及下载流程。内容下载列表在小窗口内显示更多项目，只有列表本身滚动。',
+    '修复 Windows 偶发的启动后写入提示。实例文件暂时被占用时，启动器会重试保存上次启动时间；若仍无法保存，会保留现有配置并正确显示游戏已启动。',
     '',
-    'Windows 从旧版升级时请运行同版别 Setup，Linux 请用软件包管理器安装同版别 DEB。macOS 有限支持和 FreeBSD 历史实验包可从 1.7.12 获取。',
+    '已安装 1.8.1 的 Windows 和 Linux 用户可在「关于 → 检查更新」升级。更早版本请手动安装同版别的 Setup 或 DEB。macOS 有限支持和 FreeBSD 历史实验包可从 1.7.12 获取。',
     '',
-    'Regular Windows x64 and Debian / Ubuntu Linux x64 releases resume. This release reduces package contents and improves startup and downloads. The catalog fits more items in smaller windows and scrolls within the list.',
+    'Fixed an occasional Windows error after the game has already started. The launcher retries saving the last-launch time if the instance file is busy. If saving still fails, it preserves existing settings and reports the successful launch.',
     '',
-    'To upgrade, run the Setup or install the DEB for your edition. Limited macOS support and archived FreeBSD packages are available from 1.7.12.',
+    'Update from 1.8.1 through About → Check for updates on Windows and Linux. On earlier versions, install the matching Setup or DEB once. Limited macOS support and archived FreeBSD packages are available from 1.7.12.',
     '',
     'Source: '+product.sha+' | [Protected acceptance]('+runUrl+')'
   ].join('\n');
@@ -172,7 +173,7 @@ async function seal(product) {
     assert.ok(asset,'Missing accepted installer or provenance');
     assertAsset(asset,{name});
   }
-  const temp=await mkdtemp(join(env.RUNNER_TEMP,'amber-181-release-'));
+  const temp=await mkdtemp(join(env.RUNNER_TEMP,'amber-182-release-'));
   let checkout=process.cwd();
   if (product.name==='AmberE') {
     checkout=join(temp,'ambere');

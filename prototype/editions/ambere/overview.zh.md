@@ -3,7 +3,7 @@
 <p align="center"><strong>离线与第三方身份，独立的冒险空间。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/AmberE/releases/tag/v1.8.1-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.1-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.1" /></a>
+  <a href="https://github.com/ayr1k/AmberE/releases/tag/v1.8.2-windows-linux"><img src="https://img.shields.io/badge/Windows%20%2B%20Linux-1.8.2-e9b53d?style=flat-square" alt="Windows x64 and Linux x64 1.8.2" /></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-527b68?style=flat-square" alt="License" /></a>
   <a href="https://github.com/ayr1k/AmberE/actions/workflows/windows.yml"><img src="https://github.com/ayr1k/AmberE/actions/workflows/windows.yml/badge.svg" alt="Build" /></a>
   <a href="https://amber.ayuki-ayr1k.com/"><img src="https://img.shields.io/badge/website-AMBER-527b68?style=flat-square" alt="Website" /></a>
@@ -29,11 +29,13 @@
 
 AmberE 是面向 Minecraft Java 版的独立发行项目，提供离线和第三方账号。基于 AMBER 共用代码维护，采用 MPL-2.0，并使用独立应用身份、数据目录和更新仓库。不提供微软登录，不内置微软应用 Client ID。
 
-## 1.8.1 Windows x64 与 Linux x64
+## 1.8.2 Windows x64 与 Linux x64
+
+Windows 上，实例文件暂时被占用时，启动器会重试保存上次启动时间。如果仍无法保存，会保留现有实例配置，并正确显示游戏已启动。
 
 恢复 Windows x64 和 Linux x64 常规发布。精简安装包、改善启动和下载，并让内容下载列表在小窗口显示更多条目。
 
-Windows 和 Linux 1.8.1 可直接使用 CurseForge 官方服务搜索、查看详情和安装。启动器遵守作者的分发设置，并在安装前校验可分发文件。
+Windows 和 Linux 1.8.2 可直接使用 CurseForge 官方服务搜索、查看详情和安装。启动器遵守作者的分发设置，并在安装前校验可分发文件。
 
 - 离线身份与 HTTPS 第三方认证，保存的凭据由系统密钥库保护。
 - 独立游戏实例、Java 与加载器安装、模组搜索、依赖选择、更新和批量管理。
@@ -43,9 +45,9 @@ Windows 和 Linux 1.8.1 可直接使用 CurseForge 官方服务搜索、查看�
 
 ## 安装与更新
 
-下载 [Windows x64 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-Setup-x64.exe) 或 [Debian／Ubuntu x64 DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-linux-x64.deb)。安装前请核对[发行页的 SHA-256 校验文件](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/SHA256SUMS.txt)。升级前请退出启动器和游戏，并备份重要存档。
+下载 [Windows x64 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/AmberE-1.8.2-Setup-x64.exe) 或 [Debian／Ubuntu x64 DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/AmberE-1.8.2-linux-x64.deb)。安装前请核对[发行页的 SHA-256 校验文件](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/SHA256SUMS.txt)。升级前请退出启动器和游戏，并备份重要存档。
 
-从旧版升级到 1.8.1 时，请手动安装一次对应版别和平台的安装包。旧版更新器会跳过本次 Windows／Linux 限定标签。安装 1.8.1 后，后续兼容版本可在**关于 → 检查更新**中下载并校验。确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。
+Windows 和 Linux 用户可从 1.8.1 的**关于 → 检查更新**升级到 1.8.2。校验并确认后，Windows 打开 Setup，Linux 将 DEB 交给系统软件包管理器。如果当前版本早于 1.8.1，请手动安装一次对应版别和平台的 1.8.2 安装包。
 
 Windows 安装器可选中英文，当前未签名。卸载保留游戏数据。
 
@@ -55,12 +57,12 @@ Windows 安装器可选中英文，当前未签名。卸载保留游戏数据。
 
 | 平台 | 支持状态 | 下载 |
 | --- | --- | --- |
-| Windows x64 | 常规发布 | [1.8.1 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-Setup-x64.exe) |
-| Linux x64 | 常规发布 | [1.8.1 Debian / Ubuntu DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.1-windows-linux/AmberE-1.8.1-linux-x64.deb) |
+| Windows x64 | 常规发布 | [1.8.2 Setup](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/AmberE-1.8.2-Setup-x64.exe) |
+| Linux x64 | 常规发布 | [1.8.2 Debian / Ubuntu DEB](https://github.com/ayr1k/AmberE/releases/download/v1.8.2-windows-linux/AmberE-1.8.2-linux-x64.deb) |
 | macOS | 有限支持 | [1.7.12 Intel ZIP](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-mac-x64.zip) · [1.7.12 Apple Silicon ZIP](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-mac-arm64.zip) |
 | FreeBSD amd64 | 历史实验包（服务端及工具） | [1.7.12 TAR.GZ](https://github.com/ayr1k/AmberE/releases/download/v1.7.12/AmberE-1.7.12-freebsd-x64-experimental.tar.gz) |
 
-查看[验收范围](TESTING.md)和[分平台下载页](https://amber.ayuki-ayr1k.com/#/download?product=ambere)。1.8.1 对应源码可从[发行页](https://github.com/ayr1k/AmberE/releases/tag/v1.8.1-windows-linux)下载。
+查看[验收范围](TESTING.md)和[分平台下载页](https://amber.ayuki-ayr1k.com/#/download?product=ambere)。1.8.2 对应源码可从[发行页](https://github.com/ayr1k/AmberE/releases/tag/v1.8.2-windows-linux)下载。
 
 历史 macOS 包未签名，也未公证。
 

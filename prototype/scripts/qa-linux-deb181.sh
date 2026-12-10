@@ -36,25 +36,17 @@ for product in AMBER AmberE; do
   sudo apt-get install -y --no-install-recommends "$package"
   smoke "$launcher" "$tmp/$launcher-fresh" "$tmp/$launcher-fresh.log"
 
-  legacy="$tmp/$product-1.7.12-linux-x64.deb"
+  legacy="$tmp/$product-1.8.1-linux-x64.deb"
   repo=amber-launcher
-  sha=7d8d9caf00215b69e5d23e643ff742b7b8a23a9e42472a17c0a88dcaaf138c5f
+  sha=3916112be72e686cc5f174c7f248a96a2ebd090c2fa3fb94833d99e1e82b725e
   if [[ "$product" == AmberE ]]; then
     repo=AmberE
-    sha=5aa3bd9fb010e036217db714cb781a426b0d7397556821b4c711787f73cedeb0
+    sha=9205d63edd20fb46ed5b2f914eeb89b39938b150ac261a5c64459553ed79f01a
   fi
-  curl --fail --silent --show-error --location --retry 2 --output "$legacy" "https://github.com/ayr1k/$repo/releases/download/v1.7.12/$(basename "$legacy")"
+  curl --fail --silent --show-error --location --retry 2 --output "$legacy" "https://github.com/ayr1k/$repo/releases/download/v1.8.1-windows-linux/$(basename "$legacy")"
   printf '%s  %s\n' "$sha" "$legacy" | sha256sum -c
-  # The archived 1.7.12 tar uses PAX headers and omits parent entries. Keep
-  # its verified files and package metadata in a dpkg-compatible upgrade fixture.
-  legacy_tree="$tmp/$launcher-legacy-tree"
-  mkdir -p "$legacy_tree"
-  dpkg-deb --control "$legacy" "$legacy_tree/DEBIAN"
-  dpkg-deb --fsys-tarfile "$legacy" | tar -xpf - --no-same-owner -C "$legacy_tree"
-  legacy_fixture="$tmp/$product-1.7.12-linux-x64-fixture.deb"
-  dpkg-deb --root-owner-group -Zgzip --build "$legacy_tree" "$legacy_fixture"
-  sudo apt-get install -y --no-install-recommends --allow-downgrades "$legacy_fixture"
-  [[ "$(dpkg-query -W -f='${Version}' "$launcher")" == '1.7.12' ]]
+  sudo apt-get install -y --no-install-recommends --allow-downgrades "$legacy"
+  [[ "$(dpkg-query -W -f='${Version}' "$launcher")" == '1.8.1' ]]
   storage="$tmp/$launcher-upgrade"
   smoke "$launcher" "$storage" "$tmp/$launcher-legacy.log"
   cp "$storage/storage.json" "$tmp/$launcher-storage.json"
