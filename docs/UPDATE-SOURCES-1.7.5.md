@@ -1,6 +1,6 @@
 # Update sources
 
-**Upgrading to 1.8.2.** On Windows and Linux, use **About → Check for updates** in 1.8.1 to get 1.8.2. After verification and confirmation, Windows opens Setup and Linux opens the DEB with the system package manager. If your current version is older than 1.8.1, install the matching 1.8.2 package manually once. [Platform downloads](https://amber.ayuki-ayr1k.com/#/download).
+**Upgrading to 1.8.3.** On Windows and Linux, use **About → Check for updates** to get 1.8.3 from 1.8.1 or later. After verification and confirmation, Windows opens Setup and Linux opens the DEB with the system package manager. If your current version is older than 1.8.1, install the matching 1.8.3 package manually once. [Platform downloads](https://amber.ayuki-ayr1k.com/#/download).
 
 GitHub global is the existing/default choice, generally suitable overseas; mainland China connectivity may be limited. The official Hong Kong, China mirror provides another route for mainland China and nearby regions. Speed depends on the network and synchronization can lag. There is no IP routing, automatic source switch or speed promise.
 

@@ -1,3 +1,9 @@
+# 1.8.3 verification
+
+[PR #52](https://github.com/ayr1k/amber-launcher/pull/52) verified launch preparation on one Windows PC using the files from three installed Fabric instances. The median time to start a test JVM fell from 2.59 to 0.80 seconds for 1.20.1, from 2.66 to 0.72 seconds for 1.21.4, and from 3.26 to 0.88 seconds for 26.3. The benchmark ends at Java process creation. Minecraft main-menu loading time was outside the measurement.
+
+Regression checks covered missing files, same-size corruption, cancellation and external libraries. The [release page](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.3-windows-linux) links to protected acceptance for the published installers.
+
 # 1.8.2 verification
 
 [PR #50](https://github.com/ayr1k/amber-launcher/pull/50) verified recovery after a native Windows file lock was released. A launch regression using isolated instance data and a test child process also verified that a persistent write denial preserves the configuration and successful launch result. The [release page](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.2-windows-linux) links to protected acceptance for the published installers.
