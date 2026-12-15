@@ -1,3 +1,9 @@
+## 1.8.3（Windows x64 与 Linux x64）
+
+- 已安装实例在启动 Java 前并行校验游戏资源与依赖，保留原有完整性检查和缺失、损坏提示。
+- 外部 Minecraft 实例库改为并行检查资源路径和复核依赖。
+- Windows 和 Linux 可通过「关于 → 检查更新」升级，也可从[发行页](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.3-windows-linux)下载同版别安装包。
+
 ## 1.8.2（Windows x64 与 Linux x64）
 
 - Windows 上，实例文件暂时被占用时，启动器会重试保存上次启动时间。如果仍无法保存，会保留现有实例配置，并正确显示游戏已启动。

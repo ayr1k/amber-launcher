@@ -1,3 +1,9 @@
+## 1.8.3 (Windows x64 and Linux x64)
+
+- Check installed game assets and dependencies in parallel before starting Java. The launcher retains the existing file integrity checks and reports missing or damaged files.
+- Check asset paths and revalidate dependencies in parallel for external Minecraft libraries.
+- Use About → Check for updates on Windows and Linux, or install the package for your edition from the [release page](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.3-windows-linux).
+
 ## 1.8.2 (Windows x64 and Linux x64)
 
 - On Windows, saving the last-launch time now retries if the instance file is temporarily busy. If the time still cannot be saved, the launcher preserves the existing instance settings and reports the successful game launch.

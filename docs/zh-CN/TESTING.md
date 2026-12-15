@@ -1,3 +1,9 @@
+# 1.8.3 验证
+
+[PR #52](https://github.com/ayr1k/amber-launcher/pull/52) 在同一台 Windows 电脑上使用三套已安装 Fabric 实例的文件，验证了启动准备耗时。启动测试 JVM 的中位耗时分别为：1.20.1 从 2.59 秒降至 0.80 秒，1.21.4 从 2.66 秒降至 0.72 秒，26.3 从 3.26 秒降至 0.88 秒。计时截至 Java 进程创建，进入 Minecraft 主菜单的耗时另计。
+
+回归检查覆盖文件缺失、同大小文件损坏、取消启动和外部实例库。[发行页](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.3-windows-linux)附有正式安装包的受保护验收记录。
+
 # 1.8.2 验证
 
 [PR #50](https://github.com/ayr1k/amber-launcher/pull/50) 在 Windows 验证了真实文件锁解除后的写入恢复，并用回归测试覆盖持续写入失败时的启动状态与原配置保留。该测试使用隔离实例数据与测试子进程。[发行页](https://github.com/ayr1k/amber-launcher/releases/tag/v1.8.2-windows-linux)链接到正式安装包的受保护验收。
