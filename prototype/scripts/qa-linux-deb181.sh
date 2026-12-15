@@ -36,17 +36,17 @@ for product in AMBER AmberE; do
   sudo apt-get install -y --no-install-recommends "$package"
   smoke "$launcher" "$tmp/$launcher-fresh" "$tmp/$launcher-fresh.log"
 
-  legacy="$tmp/$product-1.8.1-linux-x64.deb"
+  legacy="$tmp/$product-1.8.2-linux-x64.deb"
   repo=amber-launcher
-  sha=3916112be72e686cc5f174c7f248a96a2ebd090c2fa3fb94833d99e1e82b725e
+  sha=7a35a2a691bc156622c9c575a50e65c42fb1bcd9d86ed89f8ca513455f6b9705
   if [[ "$product" == AmberE ]]; then
     repo=AmberE
-    sha=9205d63edd20fb46ed5b2f914eeb89b39938b150ac261a5c64459553ed79f01a
+    sha=783e653fb5a3e81a2aae86e6650e380dae7af057fdcd801914fdcf0092de08af
   fi
-  curl --fail --silent --show-error --location --retry 2 --output "$legacy" "https://github.com/ayr1k/$repo/releases/download/v1.8.1-windows-linux/$(basename "$legacy")"
+  curl --fail --silent --show-error --location --retry 2 --output "$legacy" "https://github.com/ayr1k/$repo/releases/download/v1.8.2-windows-linux/$(basename "$legacy")"
   printf '%s  %s\n' "$sha" "$legacy" | sha256sum -c
   sudo apt-get install -y --no-install-recommends --allow-downgrades "$legacy"
-  [[ "$(dpkg-query -W -f='${Version}' "$launcher")" == '1.8.1' ]]
+  [[ "$(dpkg-query -W -f='${Version}' "$launcher")" == '1.8.2' ]]
   storage="$tmp/$launcher-upgrade"
   smoke "$launcher" "$storage" "$tmp/$launcher-legacy.log"
   cp "$storage/storage.json" "$tmp/$launcher-storage.json"
