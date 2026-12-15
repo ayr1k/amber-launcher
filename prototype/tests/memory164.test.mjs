@@ -32,7 +32,7 @@ for(const boundary of ['verification','graphics','log-open'])test(`actual launch
  // There is no real account, Java binary, game or filesystem target in this test.
  const launch=vm.runInNewContext('('+VanillaLauncher.prototype.launch.toString().replace(/^async launch\(/,'async function launch(')+')',{
   process:{platform:'win32',pid:1,env:{}},requireLaunchGrant:()=>{},digest:async()=> 'hash',verifyLaunchFiles,safePath:(_r,p)=>p,
-  verified:async (_file,signal)=>{assert.equal(signal,a.controller.signal);runner.cancel(a.id,'launch');return true;},
+  verified:async (_file,{signal})=>{assert.equal(signal,a.controller.signal);runner.cancel(a.id,'launch');return true;},
   readFile:async path=>JSON.stringify(path.endsWith('installation.json')?{metadataSha1:'hash',files:boundary==='verification'?[{relative:'asset',label:'asset'}]:[]}:{id:'fixture-session'}),
   writeFile:async()=>{locked=true;},rm:async()=>{locked=false;removed++;},mkdir:async()=>{},join:(...p)=>p.join('/'),randomUUID:()=> 'fixture-session',
   planFiles:()=>({natives:[]}),launchArguments:()=>[],open:async()=>{if(boundary==='log-open')runner.cancel(a.id,'launch');return {fd:42,close:async()=>closed++};},

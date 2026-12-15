@@ -95,7 +95,7 @@ export class LibraryRuntime170 extends VanillaLauncher {
   if(current.gameDir!==runtime.gameDirectory||JSON.stringify(current.fingerprints)!==JSON.stringify(runtime.profile.fingerprints))throw Error('Library changed during launch preparation / 启动准备期间实例库发生变化');
   await verifyLaunchFiles(runtime.plan.files, async (file, signal) => {
    await ordinary170(file.path);
-   if(!await verified(file,signal))throw Error('Game files changed during launch preparation / 启动准备期间游戏文件发生变化');
+   if(!await verified(file,{signal}))throw Error('Game files changed during launch preparation / 启动准备期间游戏文件发生变化');
   }, signal);
  }
  async install(){throw Error('Open Launch settings → External components and repair → Preview missing-file repair to review and confirm the exact file plan / 请在启动设置 → 外部版本组件与修复 → 预览缺失文件修复中审阅并确认文件计划');}

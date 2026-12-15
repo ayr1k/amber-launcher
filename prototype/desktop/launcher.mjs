@@ -98,7 +98,7 @@ export class VanillaLauncher extends LauncherCore {
   if(!runtime.external){
   const receipt=JSON.parse(await readFile(join(dir,'installation.json'),'utf8'));if((receipt.loaderSha1||null)!==(item.loaderSha1||null))throw Error('加载器配置已变更，请重新安装。');if(receipt.metadataSha1!==await digest(join(dir,'version.json')))throw new Error('版本元数据校验失败。');
   await verifyLaunchFiles(receipt.files, async (file, signal) => {
-   if (!await verified({...file, path: safePath(this.root, file.relative)}, signal)) {
+   if (!await verified({...file, path: safePath(this.root, file.relative)}, {signal})) {
     throw new Error('游戏文件缺失或损坏，请点击“校验 / 修复”：'+file.label);
    }
   }, signal);

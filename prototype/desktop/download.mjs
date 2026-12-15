@@ -30,14 +30,20 @@ function fileChecksum(file){
   return checksum.digest('hex')===file.hash&&(!platformChecksum||platformChecksum.digest('hex')===file.curseForgeSha1);
  }};
 }
-export async function verified(file,signal){try{
- signal?.throwIfAborted();
- const s=await lstat(file.path);
- if(!s.isFile()||s.isSymbolicLink()||file.size&&s.size!==file.size)return false;
- const checksum=fileChecksum(file);
- for await(const bytes of createReadStream(file.path,{signal}))checksum.update(bytes);
- return checksum.matches();
-}catch{signal?.throwIfAborted();return false;}}
+export async function verified(file, options) {
+ const signal = options?.signal;
+ try {
+  signal?.throwIfAborted();
+  const info = await lstat(file.path);
+  if (!info.isFile() || info.isSymbolicLink() || file.size && info.size !== file.size) return false;
+  const checksum = fileChecksum(file);
+  for await (const bytes of createReadStream(file.path, {signal})) checksum.update(bytes);
+  return checksum.matches();
+ } catch {
+  signal?.throwIfAborted();
+  return false;
+ }
+}
 
 // Keep the launch checks bounded so thousands of assets cannot flood the disk
 // or open too many files. Report failures in the original manifest order.
