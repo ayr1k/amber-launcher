@@ -30,13 +30,39 @@ function fileChecksum(file){
   return checksum.digest('hex')===file.hash&&(!platformChecksum||platformChecksum.digest('hex')===file.curseForgeSha1);
  }};
 }
-export async function verified(file){try{
+export async function verified(file,signal){try{
+ signal?.throwIfAborted();
  const s=await lstat(file.path);
  if(!s.isFile()||s.isSymbolicLink()||file.size&&s.size!==file.size)return false;
  const checksum=fileChecksum(file);
- for await(const bytes of createReadStream(file.path))checksum.update(bytes);
+ for await(const bytes of createReadStream(file.path,{signal}))checksum.update(bytes);
  return checksum.matches();
-}catch{return false;}}
+}catch{signal?.throwIfAborted();return false;}}
+
+// Keep the launch checks bounded so thousands of assets cannot flood the disk
+// or open too many files. Report failures in the original manifest order.
+export async function verifyLaunchFiles(files, check, signal) {
+ if (!Array.isArray(files)) throw new Error('Invalid launch file list / 启动文件清单无效');
+ let next = 0;
+ let firstFailure = files.length;
+ let failure;
+ const worker = async () => {
+  while (next < firstFailure && !signal?.aborted) {
+   const index = next++;
+   try {
+    await check(files[index], signal);
+   } catch (error) {
+    if (index < firstFailure) {
+     firstFailure = index;
+     failure = error;
+    }
+   }
+  }
+ };
+ await Promise.all(Array.from({length: Math.min(8, files.length)}, worker));
+ signal?.throwIfAborted();
+ if (firstFailure < files.length) throw failure;
+}
 const hasCurseForgeIdentity=file=>String(file.versionId||'').startsWith('cf-');
 const transferHeaders=new Set(['accept','accept-encoding','range','if-range']);
 const responseOrigins=new WeakMap(), contentHealth=new WeakMap();

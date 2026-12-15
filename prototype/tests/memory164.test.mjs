@@ -6,6 +6,7 @@ import {Memory160,trimWorkingSets160} from '../desktop/memory160.mjs';
 import {Settings,validateSettings} from '../desktop/workflows.mjs';
 import vm from 'node:vm';
 import {VanillaLauncher} from '../desktop/launcher.mjs';
+import {verifyLaunchFiles} from '../desktop/download.mjs';
 import {explainProblem} from '../desktop/problems.mjs';
 import {setLocale,translateMessage} from '../desktop/localization.mjs';
 function setup(options={}){let calls=0;const memory=new Memory160({platform:'win32',pid:123,creationTime:456,trim:async targets=>{calls++;assert.deepEqual(targets,[{pid:123,creationTime:456}]);return [{pid:123,ok:true,status:'trimmed',error:0}];},...options});const runner=new PrelaunchMemory164({memory,settings:{get:async()=>({prelaunchMemory164:true})},timeoutMs:30,...options});return {memory,runner,calls:()=>calls};}
@@ -25,18 +26,20 @@ test('cancellation during successful or rejected settings read remains terminal'
 test('late settings completion and finish cannot overwrite a newer attempt',async()=>{let settle;const {runner}=setup({settings:{get:()=>new Promise((_yes,no)=>settle=no)}});const a=runner.begin(),work=runner.run(a);runner.cancel(a.id,'launch');runner.finish(a);const b=runner.begin();runner.cancel(b.id,'launch');const current=runner.state().last;settle(Error('late read failure'));await assert.rejects(work,/Launch cancelled/);runner.finish(a);assert.equal(runner.state().last,current);assert.equal(runner.state().active.id,b.id);assert.equal(runner.cancel(a.id,'launch'),false);});
 test('cancel after trim, timeout or cooldown overrides continuing while preserving trim facts',async()=>{for(const kind of ['trimmed','timeout','cooldown']){let settle;const {runner,memory}=setup(kind==='timeout'?{trim:()=>new Promise(yes=>settle=yes),timeoutMs:5}:{});if(kind==='cooldown')memory.lastRun=Date.now();const a=runner.begin();const result=await runner.run(a);assert.equal(result.status,kind);runner.cancel(a.id,'launch');const cancelled=runner.state().last;assert.equal(cancelled.id,a.id);assert.equal(cancelled.status,'launch-cancelled');assert.equal(cancelled.trimStatus,kind);assert.deepEqual(cancelled.rows,result.rows);runner.finish(a);settle?.([]);await new Promise(r=>setImmediate(r));assert.equal(runner.state().last,cancelled);}});
 test('skip remains continuing, but subsequent whole-launch cancellation wins over delayed native completion',async()=>{let settle;const {runner}=setup({trim:()=>new Promise(yes=>settle=yes)});const a=runner.begin(),work=runner.run(a);await new Promise(r=>setImmediate(r));runner.cancel(a.id,'memory');assert.equal((await work).status,'cancelled');assert.equal(a.controller.signal.aborted,false);runner.cancel(a.id,'launch');runner.finish(a);const b=runner.begin();runner.cancel(b.id,'launch');const current=runner.state().last;settle([{pid:123,ok:true,status:'trimmed',error:0}]);await new Promise(r=>setImmediate(r));assert.equal(runner.state().last,current);assert.equal(current.id,b.id);});
-for(const boundary of ['graphics','log-open'])test(`actual launch body: cancel during ${boundary} prevents spawn, cleans own lock and reports cancellation globally`,async()=>{
+for(const boundary of ['verification','graphics','log-open'])test(`actual launch body: cancel during ${boundary} prevents spawn, cleans own lock and reports cancellation globally`,async()=>{
  const {runner}=setup(),a=runner.begin();let locked=false,removed=0,spawned=0,closed=0;
  // Execute the production method with isolated I/O and authorization stubs only.
  // There is no real account, Java binary, game or filesystem target in this test.
  const launch=vm.runInNewContext('('+VanillaLauncher.prototype.launch.toString().replace(/^async launch\(/,'async function launch(')+')',{
-  process:{platform:'win32',pid:1,env:{}},requireLaunchGrant:()=>{},digest:async()=> 'hash',verified:async()=>true,safePath:(_r,p)=>p,
-  readFile:async path=>JSON.stringify(path.endsWith('installation.json')?{metadataSha1:'hash',files:[]}:{id:'fixture-session'}),
+  process:{platform:'win32',pid:1,env:{}},requireLaunchGrant:()=>{},digest:async()=> 'hash',verifyLaunchFiles,safePath:(_r,p)=>p,
+  verified:async (_file,signal)=>{assert.equal(signal,a.controller.signal);runner.cancel(a.id,'launch');return true;},
+  readFile:async path=>JSON.stringify(path.endsWith('installation.json')?{metadataSha1:'hash',files:boundary==='verification'?[{relative:'asset',label:'asset'}]:[]}:{id:'fixture-session'}),
   writeFile:async()=>{locked=true;},rm:async()=>{locked=false;removed++;},mkdir:async()=>{},join:(...p)=>p.join('/'),randomUUID:()=> 'fixture-session',
   planFiles:()=>({natives:[]}),launchArguments:()=>[],open:async()=>{if(boundary==='log-open')runner.cancel(a.id,'launch');return {fd:42,close:async()=>closed++};},
   realpath:async path=>path,lstat:async()=>({dev:1,ino:2}),spawn:()=>{spawned++;throw Error('Must never spawn');},
  });
  const core={jobs:[],processes:new Map(),root:'/synthetic',runtimeMetadata:async()=>({dir:'/synthetic/instance',item:{status:'installed',game:'1.21.1'},meta:{}}),requireStopped:async()=>{},resolveGameJava:async()=>({path:'/never-executed-java'}),prelaunchMemory:attempt=>runner.run(attempt),beforeJavaLaunch:async()=>{if(boundary==='graphics')runner.cancel(a.id,'launch');return {state:'system'};}};
  await assert.rejects(launch.call(core,'fixture',{identity:{},launchAttempt:a}),/Launch cancelled/);runner.finish(a);
- assert.equal(spawned,0);assert.equal(locked,false);assert.equal(removed,1);assert.equal(closed,boundary==='log-open'?1:0);assert.equal(runner.state().last.id,a.id);assert.equal(runner.state().last.status,'launch-cancelled');assert.equal(runner.state().last.trimStatus,'trimmed');assert.equal(runner.state().last.rows[0].status,'trimmed');
+ const trimmed=boundary!=='verification';
+ assert.equal(spawned,0);assert.equal(locked,false);assert.equal(removed,trimmed?1:0);assert.equal(closed,boundary==='log-open'?1:0);assert.equal(runner.state().last.id,a.id);assert.equal(runner.state().last.status,'launch-cancelled');assert.equal(runner.state().last.trimStatus,trimmed?'trimmed':null);assert.deepEqual(runner.state().last.rows.map(row=>row.status),trimmed?['trimmed']:[]);
 });

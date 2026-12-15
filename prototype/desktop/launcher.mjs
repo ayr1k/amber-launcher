@@ -12,7 +12,7 @@ import { join, dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { LauncherCore, atomicJson, retryWindowsRename } from './core.mjs';
-import { download, downloadPool, verified, digest, safePath, ensureParents } from './download.mjs';
+import { download, downloadPool, verified, verifyLaunchFiles, digest, safePath, ensureParents } from './download.mjs';
 import { planFiles, assetFiles, extractZip, requiredJava, launchArguments } from './vanilla.mjs';
 import { fabricVersions, fabricProfile, withFabric } from './fabric.mjs';
 import { liteVersions, liteProfile } from './liteloader.mjs';
@@ -92,10 +92,16 @@ export class VanillaLauncher extends LauncherCore {
   requireLaunchGrant(identity);
   if(this.jobs.some(j=>j.instanceId===id&&j.state==='running'))throw new Error('请等待安装任务完成。');
   if([...this.processes.values()].some(p=>p.instanceId===id&&p.state==='running'))throw new Error('此实例已经在运行。');
-  const runtime=await this.runtimeMetadata(id),{dir,item,meta}=runtime;await this.requireStopped(dir);await this.workbench?.recover(dir);if(item.status!=='installed')throw new Error('请先完成游戏安装。');
+  const signal = launchAttempt?.controller.signal;
+  signal?.throwIfAborted();
+  const runtime=await this.runtimeMetadata(id,{signal}),{dir,item,meta}=runtime;await this.requireStopped(dir);await this.workbench?.recover(dir);if(item.status!=='installed')throw new Error('请先完成游戏安装。');
   if(!runtime.external){
   const receipt=JSON.parse(await readFile(join(dir,'installation.json'),'utf8'));if((receipt.loaderSha1||null)!==(item.loaderSha1||null))throw Error('加载器配置已变更，请重新安装。');if(receipt.metadataSha1!==await digest(join(dir,'version.json')))throw new Error('版本元数据校验失败。');
-  for(const f of receipt.files)if(!await verified({...f,path:safePath(this.root,f.relative)}))throw new Error('游戏文件缺失或损坏，请点击“校验 / 修复”：'+f.label);
+  await verifyLaunchFiles(receipt.files, async (file, signal) => {
+   if (!await verified({...file, path: safePath(this.root, file.relative)}, signal)) {
+    throw new Error('游戏文件缺失或损坏，请点击“校验 / 修复”：'+file.label);
+   }
+  }, signal);
   }
   const java=await this.resolveGameJava(id);
   const plan=runtime.plan||planFiles(meta,this.root);for(const archive of plan.natives)await extractZip(archive.path,join(dir,'natives'),{exclude:archive.exclude,onlyNative:true});const args=launchArguments(meta,plan,{dir:runtime.gameDirectory||dir,root:this.root,natives:join(dir,'natives'),username,memory,identity,extraJvm});
@@ -104,7 +110,7 @@ export class VanillaLauncher extends LauncherCore {
   // Keep arguments as an array: names and filesystem paths never enter a shell.
   requireLaunchGrant(identity,true);
   await this.prelaunchMemory?.(launchAttempt);
-  await this.validateExternalBeforeSpawn?.(id,runtime);
+  await this.validateExternalBeforeSpawn?.(id,runtime,signal);
   launchAttempt?.controller.signal.throwIfAborted();
   const gameDirectory=await realpath(runtime.gameDirectory||dir),directoryStat=await lstat(gameDirectory),gameDirectoryIdentity={dev:String(directoryStat.dev),ino:String(directoryStat.ino)};const lockPath=join(dir,'.amber-session.json'),sessionId=randomUUID();
   try{await writeFile(lockPath,JSON.stringify({id:sessionId,pid:process.pid,game:false,gameDirectory,gameDirectoryIdentity}),{flag:'wx'});}catch(e){if(e.code!=='EEXIST')throw e;await this.requireStopped(dir);await rm(lockPath,{force:true});await writeFile(lockPath,JSON.stringify({id:sessionId,pid:process.pid,game:false,gameDirectory,gameDirectoryIdentity}),{flag:'wx'});}

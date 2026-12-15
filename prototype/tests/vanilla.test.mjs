@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
-import { download, downloadPool, safeURL, safePath, verified } from '../desktop/download.mjs';
+import { download, downloadPool, safeURL, safePath, verified, verifyLaunchFiles } from '../desktop/download.mjs';
 import { rulesAllow, requiredJava, planFiles, assetFiles, extractZip, offlineUUID, launchArguments } from '../desktop/vanilla.mjs';
 import { VanillaLauncher } from '../desktop/launcher.mjs';
 import { MANIFEST_URL } from '../desktop/core.mjs';
@@ -51,6 +51,53 @@ test('pool honors concurrency and completes every distinct file once',async t=>{
  await downloadPool([...files,files[0]],{root,threads:3,onFile:()=>completed++,fetcher:async()=>{active++;max=Math.max(active,max);await new Promise(r=>setTimeout(r,15));active--;return new Response('x');}});
  assert.equal(max,3);assert.equal(completed,9);
 });
+test('launch checks bound concurrency and report the first broken file in manifest order', async () => {
+ await assert.rejects(verifyLaunchFiles({length: 0}, assert.fail), /Invalid launch file list/);
+ const files = Array.from({length: 30}, (_, index) => index);
+ const firstBatch = Promise.withResolvers();
+ const resume = Promise.withResolvers();
+ const earlier = Error('Earlier file failed');
+ const later = Error('Later file failed');
+ const started = [];
+ let ended = 0;
+ const checks = verifyLaunchFiles(files, async index => {
+  started.push(index);
+  if (started.length === 8) firstBatch.resolve();
+  try {
+   if (index === 1) throw later;
+   await resume.promise;
+   if (index === 0) throw earlier;
+  } finally {
+   ended++;
+  }
+ });
+ const failure = assert.rejects(checks, error => error === earlier);
+ await firstBatch.promise;
+ assert.deepEqual(started, files.slice(0, 8));
+ resume.resolve();
+ await failure;
+ assert.equal(ended, 8);
+ assert.equal(started.length, 8);
+});
+test('cancelling launch checks stops scheduling and waits for active checks to settle', async () => {
+ const controller = new AbortController();
+ const resume = Promise.withResolvers();
+ const files = Array.from({length: 25}, (_, index) => index);
+ let started = 0;
+ let ended = 0;
+ const checks = verifyLaunchFiles(files, async (_file, signal) => {
+  assert.equal(signal, controller.signal);
+  started++;
+  await resume.promise;
+  ended++;
+ }, controller.signal);
+ const cancelled = assert.rejects(checks, error => error === controller.signal.reason);
+ controller.abort(Error('Launch cancelled'));
+ resume.resolve();
+ await cancelled;
+ assert.equal(started, 8);
+ assert.equal(ended, 8);
+});
 test('ZIP extraction rejects traversal before writing outside the destination',async t=>{
  const root=await temporary(t),archive=join(root,'bad.zip');await writeFile(archive,zipSync({'../outside.dll':new Uint8Array([1])}));
  await assert.rejects(extractZip(archive,join(root,'out')),/不安全/);
@@ -84,7 +131,11 @@ test('installer commits complete receipts, rejects corrupt launch files, and pro
  assert.equal(core.status().jobs[0].state,'done',core.status().jobs[0].error);
  assert.equal((await core.listInstances())[0].status,'installed');
  const dir=await core.instancePath(instance.id),receipt=JSON.parse(await readFile(join(dir,'installation.json'),'utf8'));assert.equal(receipt.files.length,3);
- await writeFile(safePath(root,receipt.files[0].relative),'corrupt');await assert.rejects(core.launch(instance.id,{identity:grantLaunch({name:'Fixture',uuid:'1'.repeat(32),accessToken:'0'},()=>{})}),/缺失或损坏/);
+ const damaged=safePath(root,receipt.files[0].relative),identity=grantLaunch({name:'Fixture',uuid:'1'.repeat(32),accessToken:'0'},()=>{});
+ await writeFile(damaged,Buffer.alloc(receipt.files[0].size,1));
+ await assert.rejects(core.launch(instance.id,{identity}),/缺失或损坏/);
+ await rm(damaged);
+ await assert.rejects(core.launch(instance.id,{identity}),/缺失或损坏/);
  await writeFile(join(dir,'.amber-session.json'),JSON.stringify({pid:process.pid,game:true}));await assert.rejects(core.install(instance.id),/运行中/);
 });
 
