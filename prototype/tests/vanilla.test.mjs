@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { download, downloadPool, safeURL, safePath, verified, verifyLaunchFiles } from '../desktop/download.mjs';
 import { rulesAllow, requiredJava, planFiles, assetFiles, extractZip, offlineUUID, launchArguments } from '../desktop/vanilla.mjs';
+import { gameEnvironment } from '../desktop/platform135.mjs';
 import { VanillaLauncher } from '../desktop/launcher.mjs';
 import { MANIFEST_URL } from '../desktop/core.mjs';
 const {zipSync}=createRequire(import.meta.url)('../desktop/vendor/fflate.cjs');
@@ -20,10 +21,11 @@ const hash=bytes=>createHash('sha1').update(bytes).digest('hex');
 const url='https://libraries.minecraft.net/test.jar';
 
 test('Windows rules use ordered actions and gate optional features',()=>{
- assert.equal(rulesAllow([{action:'allow',os:{name:'osx'}}]),false);
- assert.equal(rulesAllow([{action:'allow'},{action:'disallow',os:{name:'windows'}}]),false);
- assert.equal(rulesAllow([{action:'allow',features:{is_demo_user:true}}]),false);
- assert.equal(rulesAllow([{action:'allow',os:{name:'windows',arch:'x86_64'}}]),true);
+ const windows = gameEnvironment('win32','x64');
+ assert.equal(rulesAllow([{action:'allow',os:{name:'osx'}}],windows),false);
+ assert.equal(rulesAllow([{action:'allow'},{action:'disallow',os:{name:'windows'}}],windows),false);
+ assert.equal(rulesAllow([{action:'allow',features:{is_demo_user:true}}],windows),false);
+ assert.equal(rulesAllow([{action:'allow',os:{name:'windows',arch:'x86_64'}}],windows),true);
 });
 test('path and URL restrictions reject traversal, ADS, device names and untrusted redirects',()=>{
  for(const p of ['../evil','foo/../../evil','C:/evil','foo:ads','con.txt','/absolute','folder\\evil','folder./file'])assert.throws(()=>safePath('C:/data',p));
